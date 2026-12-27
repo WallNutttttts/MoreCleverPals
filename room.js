@@ -25,6 +25,11 @@ function bytes(text, max) {
   return Uint8Array.from(raw, c => c.charCodeAt(0))
 }
 
+function samePacket(a, b) {
+  return b && ["salt", "iv", "ciphertext"].every(field =>
+    a[field].length === b[field].length && a[field].every((byte, i) => byte === b[field][i]))
+}
+
 export function parsePacket(response) {
   requireValue(response?.type === "file" && response.encoding === "base64"
     && typeof response.content === "string" && response.content.length <= 16_384)
@@ -103,7 +108,7 @@ export async function readRoom(repo, signal, fetcher = fetch) {
   try {
     return parsePacket(await response.json())
   } catch {
-    throw new Error("format")
+    throw new Error(signal?.aborted ? "network" : "format")
   }
 }
 
@@ -111,6 +116,7 @@ export async function readRoom(repo, signal, fetcher = fetch) {
 // including Web Crypto operations which cannot be interrupted by an AbortSignal.
 export class Room {
   #packet = null
+  #expiredPacket = null
   #key = null
   #plain = null
   #gen = 0
@@ -144,6 +150,7 @@ export class Room {
 
   select(repo) {
     this.#drop()
+    this.#expiredPacket = null
     this.repo = validRepo(repo) ? repo : ""
     this.#next = 0
     this.#set(!repo ? "welcome" : !this.repo ? "invalid" : this.connected ? "loading" : "network")
@@ -151,7 +158,9 @@ export class Room {
   }
 
   lock() {
-    this.#drop(false)
+    const refreshing = this.#controller !== null || this.status === "loading"
+    this.#drop(refreshing)
+    if (refreshing) this.#next = 0
     this.#set(this.#packet ? "locked" : this.repo ? "loading" : "welcome")
   }
 
@@ -168,17 +177,26 @@ export class Room {
   }
 
   visibility(show) {
+    // Never flash a cached code while checking a room after a long absence.
+    if (show && !this.visible && this.#plain && (this.#controller || this.now() >= this.#next)) {
+      this.status = "loading"
+    }
     this.visible = show
+    const update = this.tick()
     this.change()
-    return this.tick()
+    return update
   }
 
   // Check time again at every read, including a copy click after a sleeping tab.
   get invite() {
     if (!this.visible || !this.connected || this.status !== "online" || !this.#plain) return null
     const now = this.now()
-    return this.#plain.updated * 1000 <= now && this.#plain.expires * 1000 > now
+    return now >= this.#lastTick && this.#plain.updated * 1000 <= now && this.#plain.expires * 1000 > now
       ? this.#plain : null
+  }
+
+  get canLock() {
+    return this.visible && (this.#key !== null || this.status === "unlocking")
   }
 
   get busy() {
@@ -213,6 +231,7 @@ export class Room {
       if (token !== this.#gen) return
       const reason = ["expired", "clock", "auth", "unsupported"].includes(error.message)
         ? error.message : "format"
+      if (reason === "expired") this.#expiredPacket = this.#packet
       this.#drop(reason !== "auth")
       this.#set(reason)
     }
@@ -226,6 +245,7 @@ export class Room {
   async tick(manual = false) {
     const now = this.now()
     if (this.#plain && (now < this.#lastTick || now >= this.#plain.expires * 1000)) {
+      if (now >= this.#plain.expires * 1000) this.#expiredPacket = this.#packet
       this.#drop()
       this.#set(now < this.#lastTick ? "clock" : "expired")
     }
@@ -249,6 +269,10 @@ export class Room {
         this.#set("offline")
         return
       }
+      // The publisher may leave an expired file in place. Remember only the
+      // ciphertext for this room, so it won't prompt for the same passphrase.
+      if (samePacket(packet, this.#expiredPacket)) return this.#set("expired")
+      this.#expiredPacket = null
       this.#packet = packet
       if (this.#key) return this.#open(this.#key)
       this.#set("locked")
