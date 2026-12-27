@@ -3,25 +3,25 @@ import { Room, validRepo } from "./room.js"
 const text = {
   zh: {
     page: "联机邀请码", eyebrow: "幻兽帕鲁联机", title: "加入好友的世界",
-    intro: "输入房主发给你的仓库名。收到完整的房间链接，可以直接打开链接。",
+    intro: "请输入房主提供的仓库名。如已收到完整的房间链接，可直接打开。",
     repoLabel: "房主的 GitHub 公开仓库", select: "打开房间", change: "更换",
     invalid: "请按 owner/repo 格式填写仓库名。不要填写网址或口令。",
-    password: "房间口令", show: "查看邀请码", private: "口令只在本页用于解密，不会上传。无需登录 GitHub。",
-    copy: "复制邀请码", hide: "隐藏并锁定", copied: "已复制，可以回游戏粘贴了。",
-    copyFailed: "浏览器未允许复制。请选中上方邀请码手动复制。",
-    updated: "更新于", expiry: "有效至", source: "开源项目与安装说明",
+    password: "房间口令", show: "查看邀请码", private: "口令仅用于本地解密，不会上传。无需登录 GitHub。",
+    copy: "复制邀请码", hide: "隐藏并锁定", copied: "邀请码已复制，可在游戏中粘贴。",
+    copyFailed: "无法访问剪贴板。请选中上方邀请码手动复制。",
+    updated: "更新于", expiry: "有效至", source: "项目源码与安装说明",
     refresh: "刷新", retry: "重试", offlineWait: "等待网络恢复", auto: "秒后刷新",
     status: {
       loading: ["正在读取房间信息…"],
-      locked: ["房间已加密", "向房主索取口令，解密后即可查看房间状态。"],
+      locked: ["房间已加密", "请输入房主提供的 6 位数字口令。旧版口令仍可使用。"],
       unlocking: ["正在本机解密…"],
       online: ["房间在线"],
-      offline: ["房间已关闭", "等房主再次开房，页面会自动检查。"],
-      expired: ["邀请码已过期", "请等房主更新邀请码。"],
+      offline: ["房间已关闭", "页面将自动检查房间是否重新开放。"],
+      expired: ["邀请码已过期", "请等待房主更新邀请码。"],
       missing: ["找不到房间", "确认仓库名填写正确，并请房主检查公开仓库中是否已有房间文件。"],
       limited: ["请求过于频繁", "GitHub 暂时限制了访问，稍后会自动重试。"],
       network: ["暂时无法连接", "请检查网络连接后重试。"],
-      auth: ["解密失败", "请核对口令的大小写和空格。也可以刷新后再试。"],
+      auth: ["解密失败", "请核对房间口令。使用旧版口令时，请保留原有的大小写和空格。"],
       format: ["房间数据异常", "请房主检查发布工具的版本和房间文件。"],
       clock: ["设备时间不一致", "请核对设备的日期和时间，然后重试。"],
       unsupported: ["浏览器不支持本地解密", "请使用新版浏览器，通过 HTTPS 打开房主分享的链接。"]
@@ -29,25 +29,25 @@ const text = {
   },
   en: {
     page: "Invite code", eyebrow: "Palworld co-op", title: "Join a friend’s world",
-    intro: "Enter the repository name from your host. If you have a full room link, just open it.",
+    intro: "Enter the repository name provided by your host. If you received a room link, open it directly.",
     repoLabel: "Host’s public GitHub repository", select: "Open room", change: "Change",
     invalid: "Use owner/repo. Leave out the URL and passphrase.",
-    password: "Room passphrase", show: "Show invite code", private: "Your passphrase stays in this tab. No GitHub sign-in needed.",
-    copy: "Copy invite code", hide: "Hide and lock", copied: "Copied. Paste the code in Palworld.",
+    password: "Room passphrase", show: "Show invite code", private: "This page decrypts the invite locally. Your passphrase stays on this device. No GitHub sign-in required.",
+    copy: "Copy invite code", hide: "Hide and lock", copied: "Invite code copied. Paste it in Palworld.",
     copyFailed: "Clipboard access was blocked. Select the code above to copy it manually.",
     updated: "Updated", expiry: "Expires", source: "Source and installation",
     refresh: "Refresh", retry: "Retry", offlineWait: "Waiting for a connection", auto: "s until refresh",
     status: {
       loading: ["Checking the room…"],
-      locked: ["Encrypted room", "Ask your host for the passphrase to check the room status."],
+      locked: ["Encrypted room", "Enter the six-digit passphrase from your host. Earlier passphrases are also supported."],
       unlocking: ["Decrypting on this device…"],
       online: ["Room online"],
-      offline: ["Room closed", "We’ll check again automatically in case your host reopens it."],
+      offline: ["Room closed", "This page will automatically check whether the room has reopened."],
       expired: ["Invite expired", "Wait for the host to update the invite."],
       missing: ["Room not found", "Check the repository name and ask your host to confirm the room file is public."],
-      limited: ["Too many requests", "GitHub has paused requests. We’ll retry automatically."],
-      network: ["Can’t reach the room", "Check your connection and try again."],
-      auth: ["Couldn’t decrypt", "Check capitalization and spaces in the passphrase, or refresh and try again."],
+      limited: ["Too many requests", "GitHub has temporarily limited access. This page will retry automatically."],
+      network: ["Connection unavailable", "Check your connection and try again."],
+      auth: ["Decryption failed", "Check the room passphrase. For older passphrases, preserve capitalization and spaces."],
       format: ["Invalid room data", "Ask your host to check the room file and publisher version."],
       clock: ["Clock mismatch", "Check your device’s date and time, then try again."],
       unsupported: ["Decryption unavailable", "Open the room link over HTTPS in a current browser."]
@@ -100,7 +100,7 @@ function render() {
   setTime("expiry", invite?.expires)
   $("result").hidden = !invite
   $("notice").textContent = ""
-  $("hide").hidden = !invite && state !== "unlocking"
+  $("hide").hidden = !room.canLock
   $("unlock").hidden = !canUnlock
   if (!room.visible || (!canUnlock && state !== "loading")) $("password").value = ""
   $("choose").hidden = Boolean(room.repo)
@@ -165,7 +165,12 @@ window.addEventListener("hashchange", route)
 window.addEventListener("offline", () => room.connection(false))
 window.addEventListener("online", () => room.connection(true))
 window.addEventListener("pagehide", () => room.select(""))
-window.addEventListener("pageshow", event => { if (event.persisted) route() })
+window.addEventListener("pageshow", event => {
+  if (!event.persisted) return
+  room.visible = !document.hidden
+  room.connected = navigator.onLine !== false
+  route()
+})
 document.addEventListener("visibilitychange", () => room.visibility(!document.hidden))
 
 room.visible = !document.hidden

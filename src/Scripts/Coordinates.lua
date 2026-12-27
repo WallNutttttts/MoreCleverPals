@@ -52,27 +52,40 @@ local function active(host,pc)
     return host:IsInViewport() or (valid(owner) and valid(host:GetParent()))
 end
 
-local function target(pc,kind)
-    for _,host in ipairs(FindAllOf(kind) or {}) do
-        if active(host,pc) then
-            if kind=="WBP_PalDebugInfo_C" then
-                local revision=host.RevisionText
-                if valid(revision) then
-                    local panel=revision:GetParent()
-                    if canvas(panel) then
-                        local ok,x,y=pcall(below,revision)
-                        if ok and x then return host,panel,x,y end
-                        return host,panel,4,24
-                    end
-                end
-            end
-            local root=host.WidgetTree.RootWidget
-            if canvas(root) then return host,root,4,24 end
-            if kind=="WBP_PalOverallUILayout_C" and canvas(host.CanvasPanel_3) then
-                return host,host.CanvasPanel_3,4,24
-            end
+local function candidate(host,pc,kind)
+    if not active(host,pc) then return end
+    if kind=="WBP_PalDebugInfo_C" then
+        local revision=host.RevisionText
+        local panel=valid(revision) and revision:GetParent()
+        if canvas(panel) then
+            local ok,x,y=pcall(below,revision)
+            if ok and x then return panel,x,y end
+            return panel,4,24
         end
     end
+    local root=host.WidgetTree.RootWidget
+    if canvas(root) then return root,4,24 end
+    if kind=="WBP_PalOverallUILayout_C" and canvas(host.CanvasPanel_3) then
+        return host.CanvasPanel_3,4,24
+    end
+end
+local function target(pc,kind)
+    for _,host in ipairs(FindAllOf(kind) or {}) do
+        -- An outgoing widget may be in the same result list as its replacement.
+        local ok,panel,x,y=pcall(candidate,host,pc,kind)
+        if ok and panel then return host,panel,x,y end
+    end
+end
+
+local function attach(panel,label,x,y)
+    local slot=panel:AddChildToCanvas(label)
+    if not valid(slot) then return false end
+    slot:SetAnchors({Minimum={X=0,Y=0},Maximum={X=0,Y=0}})
+    slot:SetAlignment({X=0,Y=0})
+    slot:SetPosition({X=x,Y=y})
+    slot:SetSize({X=270,Y=30})
+    slot:SetZOrder(5)
+    return true
 end
 
 local function mount(pc)
@@ -94,13 +107,14 @@ local function mount(pc)
     label:SetColorAndOpacity({SpecifiedColor={R=1,G=1,B=1,A=1},ColorUseRule=0})
     label:SetShadowColorAndOpacity({R=0,G=0,B=0,A=0.95})
     label:SetShadowOffset({X=1,Y=1})
-    local slot=panel:AddChildToCanvas(label)
-    if not valid(slot) then return nil,"canvas rejected label" end
-    slot:SetAnchors({Minimum={X=0,Y=0},Maximum={X=0,Y=0}})
-    slot:SetAlignment({X=0,Y=0})
-    slot:SetPosition({X=x,Y=y})
-    slot:SetSize({X=270,Y=30})
-    slot:SetZOrder(5)
+    local attached,ready=pcall(attach,panel,label,x,y)
+    if not attached or not ready then
+        -- AddChildToCanvas can succeed before one of the slot setters fails.
+        pcall(function()
+            if valid(label) and valid(label:GetParent()) then label:RemoveFromParent() end
+        end)
+        return nil,"could not configure the coordinate label"
+    end
     return label,kind,host
 end
 
@@ -138,6 +152,10 @@ function Coordinates:paint(x,y)
     self.last=line
 end
 
+local function attached(self)
+    return valid(self.label) and valid(self.label:GetParent()) and active(self.host,self.ctx.controller())
+end
+
 -- Discover widgets on the slow tick only, and only while playing.
 local function update(self,slow)
     local x,y=readPosition(self.ctx)
@@ -146,9 +164,10 @@ local function update(self,slow)
         if valid(self.label) and valid(self.host) then self:paint(x,y) end
         return
     end
-    if not valid(self.label) or not valid(self.label:GetParent()) or not active(self.host,self.ctx.controller()) then
-        self:hide()
-        self.label,self.host=nil,nil
+    local ok,live=pcall(attached,self)
+    if not ok or not live then
+        pcall(self.hide,self)
+        self.label,self.host,self.last=nil,nil,nil
         if self.retry>0 then self.retry=self.retry-1 return end
         local ok,label,why,host=pcall(mount,self.ctx.controller())
         if not ok or not label then

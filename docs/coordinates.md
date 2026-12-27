@@ -1,6 +1,6 @@
 # 地图坐标 | Map coordinates
 
-0.0.3 在左上角版本号下面显示一行地图坐标，例如 `X: -260    Y: -369`。按 **Esc → Darn Mod Options → MoreCleverPals → 常规 → 显示坐标** 可以关闭。配置键为 `ShowCoordinates=true`，旧版配置没有该字段时默认开启，保留现有参数。
+自 0.0.3 起，模组在左上角版本号下方显示地图坐标，例如 `X: -260    Y: -369`。可在 **Esc → Darn Mod Options → MoreCleverPals → 常规 → 显示坐标** 中关闭。配置键为 `ShowCoordinates=true`，旧版配置没有该字段时默认开启，保留现有参数。
 
 Toggle **General → Show coordinates** to show or hide your local map X and Y. The readout is on by default. The extra line is independent of the game's version label.
 

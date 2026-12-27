@@ -43,20 +43,32 @@ function Base:allowed()
     local cfg=self.ctx.get()
     return cfg.Enabled and cfg.BaseFeedEnabled and not self.blocked and self.ctx.isHost()
 end
-function Base:restore()
-    -- Do not overwrite a subsequent change by another mod.
-    if self.owner then
-        local ok, current = pcall(settings, self.ctx.world())
-        if ok and object(current) and current:GetAddress()==self.owner then
-            for k, v in pairs(self.prior) do
-                if field(current,k)==v.set then
-                    local restored = pcall(function() current[k]=v.old end)
-                    if not restored then self:warnOnce(k,"Could not restore "..k) end
-                end
+function Base:restore(final)
+    self.applied=false
+    if not self.owner then return end
+    -- Retry only within this world. Retain numbers, never a UE object.
+    local ok,current=pcall(function()
+        local target=settings(self.ctx.world())
+        if object(target) and target:GetAddress()==self.owner then return target end
+    end)
+    if ok and current then
+        for k,v in pairs(self.prior) do
+            local observed=field(current,k)
+            if observed==v.set then
+                local restored=pcall(function() current[k]=v.old end)
+                if restored and field(current,k)==v.old then self.prior[k]=nil end
+            elseif observed~=nil then
+                -- Another mod has changed the value. Its setting takes priority.
+                self.prior[k]=nil
             end
         end
     end
-    self.owner,self.prior,self.applied=nil,{},false
+    if next(self.prior) then
+        self:warnOnce("restore",self.ctx.get().Language=="zh"
+            and "暂时无法确认据点进食设置是否已恢复。"
+            or "Could not confirm that the original base feeding settings were restored.")
+    end
+    if final or not next(self.prior) then self.owner,self.prior=nil,{} end
 end
 
 function Base:configure()
@@ -71,7 +83,7 @@ function Base:configure()
         return
     end
     local addr=target:GetAddress()
-    if self.owner and self.owner~=addr then self:restore() end
+    if self.owner and self.owner~=addr then self:restore(true) end
     self.owner=addr
     local cfg=self.ctx.get()
     local function assign(key,previous,value)
@@ -80,11 +92,16 @@ function Base:configure()
             self.blocked=true
             error("Another mod changed "..key..". Base meal overrides paused.")
         end
-        self.prior[key]={old=snapshot and snapshot.old or previous,set=value}
-        target[key]=value
+        local written,err=pcall(function() target[key]=value end)
         local actual=field(target,key)
-        if not actual or math.abs(actual-value)>.0001 then error("Write not confirmed for "..key) end
-        self.prior[key].set=actual
+        local confirmed=actual and math.abs(actual-value)<=.0001
+        -- Preserve the earlier snapshot on rejected edits. A missing readback
+        -- after a completed write still needs a conditional rollback.
+        if confirmed or (written and not actual) then
+            self.prior[key]={old=snapshot and snapshot.old or previous,set=actual or value}
+        end
+        if not written then error(err) end
+        if not confirmed then error("Write not confirmed for "..key) end
     end
     local ok,msg=pcall(function()
         assign(START,start,cfg.BaseStart)
@@ -108,11 +125,14 @@ function Base:meal(action)
     local meter=actor:GetCharacterParameterComponent()
     if not object(meter) then return end
     local capacity=meter:GetMaxFullStomach()
-    if type(capacity)~="number" or capacity<=0 or capacity>1000000 then return end
+    if not (type(capacity)=="number" and capacity>0 and capacity<=1000000) then return end
     local request=action.HungeryParameter -- spelling in PalAIActionBaseCampRecoverHungry
     local reason=request.RecoverStatusType
     -- EPalBaseCampRecoverStatusType.Hungry = 0. Never change a sickness action.
-    if reason~=0 and not tostring(reason):match("Hungry$") then return end
+    if reason~=0 then
+        local name=tostring(reason)
+        if name~="Hungry" and not name:match("[:%.]Hungry$") then return end
+    end
     local target=capacity*self.ctx.get().BaseStop/100
     if not field(request,"RecoverSatietyTo") then return end
     request.RecoverSatietyTo=target
@@ -166,11 +186,11 @@ function Base:onConfigChanged(prev)
     end
 end
 function Base:onWorldChanged()
-    self:restore()
+    self:restore(true)
     self.retryAt=0
 end
 function Base:stop()
-    self:restore()
+    self:restore(true)
     if self.ids then pcall(UnregisterHook,EAT,self.ids[1],self.ids[2]) self.ids=nil end
 end
 return Base

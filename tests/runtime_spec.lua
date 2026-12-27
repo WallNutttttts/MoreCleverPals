@@ -20,12 +20,21 @@ function FName(id) return {ToString=function() return id end} end
 local tech={IsValid=valid,IsUnlockBuildObject=function(_,id) return learned[id:ToString()]==true end}
 local ps={IsValid=valid,GetAddress=function() return 18 end,GetTechnologyData=function() return tech end,
     IsPlayerDead=function() return true end}
-local pc={IsValid=valid,IsLocalPlayerController=valid,
+local pc={IsValid=function() return enabled end,IsLocalPlayerController=valid,
     GetWorld=function() return world end,HasAuthority=function() return authority end,
     GetDefaultPlayerCharacter=function() if playing then return pawn end end,
     GetPalPlayerState=function() if playing then return ps end end}
+local instance={IsValid=valid,GetAddress=function() return 20 end}
+local inviteSource={IsValid=valid,GetOuter=function() return instance end,
+    GetInviteCode=function() return "TEST-ONLY" end}
+local stale={IsValid=valid,IsLocalPlayerController=valid,
+    GetWorld=function() return world end,GetDefaultPlayerCharacter=function() end}
+function util:IsOpenListenServer() return true end
+function util:IsMultiplayer() return true end
+function util:GetPalGameInstance() return instance end
 function FindAllOf(s)
-    if s=="PalPlayerController" and enabled then return {pc} end
+    if s=="PalPlayerController" and enabled then return {stale,pc} end
+    if s=="PocketpairUserSubsystem" then return {inviteSource} end
     return {}
 end
 function StaticFindObject(s)
@@ -53,7 +62,7 @@ assert(not C.read(schema):find("OreMin"))
 enabled=true
 run() run() run()
 playing=true
-run()
+run() run() run()
 assert(settings.FullStomachPalStartEatFood==49,"visitor should be ignored")
 authority=true
 run()
@@ -81,9 +90,41 @@ assert(settings.FullStomachPalStartEatFood==49 and settings.BaseCampWorkerFinish
 assert(C.write(user,'return {Enabled=true}\n'))
 run()
 assert(settings.BaseCampWorkerFinishEatingFullStomach==93)
+
+-- A respawn pauses host actions without retiring the current session code.
+local request,signal=shared.."MoreCleverPals.request",shared.."MoreCleverPals.invite"
+local now=1900000000
+os.time=function() return now end
+local function pollHost()
+    now=now+1
+    assert(C.write(request,tostring(now).."\n"))
+    run()
+end
+assert(C.write(user,'return {InviteEnabled=true}\n'))
+pollHost() pollHost()
+assert(C.read(signal):find("TEST-ONLY",1,true))
+playing=false
+pollHost()
+assert(not C.read(signal) and settings.BaseCampWorkerFinishEatingFullStomach==55)
+playing=true
+pollHost() pollHost()
+assert(C.read(signal),"a respawn must not retire the same session code")
+enabled=false
+pollHost()
+assert(not C.read(signal))
+enabled=true
+for i=1,4 do pollHost() end
+assert(C.read(signal),"a replaced controller must not retire the same session code")
+for i=1,5 do pollHost() end
+assert(settings.FullStomachPalStartEatFood==41 and settings.BaseCampWorkerFinishEatingFullStomach==93)
 travel()
 refresh()
 assert(settings.BaseCampWorkerFinishEatingFullStomach==55)
+assert(not C.read(signal))
+pollHost() pollHost()
+assert(not C.read(signal),"a real level transition must retire the old code")
+travel()
+assert(os.remove(request))
 assert(C.write(mods.."mods.txt","DarnMenu : 1\nSmartPalFeeding : 1\n"))
 boot()
 run()

@@ -104,4 +104,20 @@ assert(a:visible().Logging2Min and not a:visible().LoggingMin)
 tech.IsUnlockRecipeTechnology=nil
 ps=obj(34)
 a:tick() a:tick()
-assert(next(a:visible())==nil and table.concat(logs):match("unknown unlocks"))
+assert(next(a:visible())==nil and table.concat(logs):match("无法确认 %d+ 种设施的解锁状态"))
+cfg.Language="en"
+a:tick() a:tick()
+assert(table.concat(logs):match("Could not verify unlocks for %d+ site types"))
+
+-- A late-loading table must not permanently hide non-identical map IDs.
+local retry=Access.new(ctx)
+master.dead=true
+retry:tick()
+master.dead=false
+retry:tick() retry:tick()
+assert(retry.aliases.oreproducertest,"building ID aliases did not recover after map load")
+
+-- A missing unlock provider is not permission to control every site.
+ctx.access=nil
+mod:update(one)
+assert(not one.hold,"limited mode took over an unknown building")

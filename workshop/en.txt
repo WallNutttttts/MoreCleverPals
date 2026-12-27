@@ -1,53 +1,46 @@
-[h1]MoreCleverPals 0.0.5[/h1]
-[b]Finish lunch. Make the trip count.[/b]
+[h1]MoreCleverPals 0.0.6[/h1]
+MoreCleverPals provides configurable feeding and hauling thresholds and an on-screen map coordinate display for Palworld. These settings reduce repeated trips around the base while preserving food consumption, hunger rates, work speed, production output and carrying capacity.
 
-Co-op friends can now bookmark a single link. They enter a passphrase and copy the current invite code, even after you reopen your world.
+[h2]Compatibility and requirements[/h2]
+This version supports single-player games and co-op hosts on Steam for Windows. Feed bag settings apply to the host and the host’s party. Dedicated servers are currently unsupported.
 
-[h2]Invite sharing (preview, off by default)[/h2]
-Follow the [url=https://github.com/WallNutttttts/MoreCleverPals#readme]open-source setup guide[/url] to get the Windows helper, a dedicated public data repository, a restricted GitHub token and a room passphrase. Enable sharing in the mod and leave the helper running. Updates default to every 3 minutes (1–60). A new code triggers an earlier update. Expired codes disappear from the page.
-
-During sharing the helper reads the invite from a temporary local file and encrypts it before upload. Encrypted history and update times are public. Use a random passphrase and keep your token on the host PC. Friends need only the link and passphrase. Meals, hauling and coordinates work without the helper.
-
-Relaxaurus waters two plants, heads back for a single berry, then spots one new log at the Logging Site. The good news? It works 24 hours a day. The bad news? It spends 23 of them commuting.
-
-We made MoreCleverPals to give Pals a little more common sense while keeping the game's difficulty intact. Food still costs food. Hunger, work speed, production and carrying capacity stay the same.
-
-[h2]Subscribe to and enable both requirements[/h2]
+Subscribe to and enable both required mods.
 [list]
 [*][url=https://steamcommunity.com/workshop/filedetails/?id=3625223587]UE4SS 4.0[/url]
 [*][url=https://steamcommunity.com/workshop/filedetails/?id=3769456391]DarnMenu[/url]
 [/list]
-Please disable Smart Pal Feeding first. If MoreCleverPals detects it, it leaves base meals to that mod.
+Disable Smart Pal Feeding before enabling MoreCleverPals. If Smart Pal Feeding remains active, MoreCleverPals skips base feeding adjustments to avoid conflicts.
 
-[h2]Set your own meal targets[/h2]
+[h2]Feeding settings[/h2]
 [list]
-[*][b]Base Pals[/b] start eating at 50% and return to work at 90% by default. Both thresholds are adjustable.
-[*][b]You and your party[/b] get separate feed bag targets. Both default to 90%. Set either to 50% to keep normal behavior for that group.
+[*][b]Base Pals[/b] start eating at 50% fullness and resume work at 90% by default. The stop threshold must exceed the start threshold.
+[*][b]Player and party Pals[/b] have separate automatic feeding targets. Equip a feed bag and stock it with food. Both targets default to 90%. Setting either target to 50% restores the original behavior for that group.
 [/list]
-Unlock the feed bag and put food in it first. The game consumes whole servings, so the last bite can take you past your target.
+Food is consumed in whole servings. Fullness may slightly exceed the target or fall short if the feed bag runs out.
 
-[h2]Collect resources in batches[/h2]
-Choose a minimum of [b]1–9,999 items[/b] for each type of site. The default is 100. For example, set Ore Mining Site to 30 and Ore Mining Site II to 100. If each holds 40 ore, only the first has reached its minimum.
+[h2]Batch hauling[/h2]
+Set a minimum stock level for each of [b]14 facility types[/b]. The default is 100 items. Values range from 1 to 9,999. A value of 1 removes the restriction for that facility type. Keep each minimum within the facility’s storage capacity.
 [list]
-[*]Logging Site I and II, Stone Pit, Ore Mining Site I and II.
+[*]Logging Site, Logging Site II, Stone Pit, Ore Mining Site and Ore Mining Site II.
 [*]Coal, Sulfur, Pure Quartz, Hexolite Quartz, Coralum and Soralite quarries.
-[*]Both Crude Oil Extractors and the Ancient Material Synthesizer. Switching products starts a new batch. The game handles mixed output normally.
+[*]Crude Oil Extractor, High-Pressure Oil Extractor and Ancient Material Synthesizer.
 [/list]
-By default, the mod only shows and manages buildings the host has unlocked. After learning a new technology, close the Esc menu completely, play for about two seconds, then reopen it. To manage buildings a guildmate has unlocked, turn off General → Unlocked sites only. Hidden settings keep their values.
+Each facility tracks its own inventory. For example, two Logging Sites with 50 items each are both below the default minimum of 100. After a site reaches its minimum, Pals may complete the batch over several trips. Ongoing deliveries, natural deposits and dropped items remain unaffected. The synthesizer starts a new count when the product changes. The game handles mixed output normally.
 
-Each building counts its own stock. Pals can make several trips to finish a batch. Keep the minimum within the building's capacity. Set it to 1 to remove the limit. Deliveries already in progress can finish as usual. Natural ore deposits and items dropped on the ground are unaffected.
+By default, only facilities unlocked by the host appear in the menu and follow hauling rules. After unlocking a technology, close the Esc menu, resume play for about two seconds and reopen the menu. To include facilities unlocked by other guild members, disable General → Unlocked sites only. Hidden settings retain their values.
 
-[h2]Check your position without opening the map[/h2]
-See your current map X and Y below the version number in the upper-left corner. This is on by default. Toggle it under General → Show coordinates. World Tree coordinates use a separate conversion and may differ from the map.
+[h2]Map coordinates[/h2]
+Map coordinates appear below the version number in the upper-left corner by default. Use General → Show coordinates to disable the display. The World Tree region uses a separate conversion and may differ slightly from the map.
 
-[h2]Settings[/h2]
-Restart the game after updating the mod. Your existing meal and hauling settings carry over. In your world, open [b]Esc → Darn Mod Options → MoreCleverPals[/b]. Choose English or 简体中文. Select Apply and resume play for a second or two. Reopen the menu to see a language change.
+[h2]Co-op invite sharing (optional, disabled by default)[/h2]
+Hosts can allow access to the current co-op invite code and set an update interval of 1 to 60 minutes. The default is 3 minutes. Sharing requires the separate Windows helper and a dedicated public GitHub repository. Guests use a fixed link and a room passphrase to view and copy the current code. Feeding, hauling and coordinates work independently.
 
-[h2]Compatibility and known behavior[/h2]
-For single-player and co-op hosts on Steam for Windows. Feed bag changes cover the host and their party. Dedicated servers are currently unsupported. In Palworld 1.1.1.106792, version 0.0.4 recognized Logging Sites, Stone Pits and Ore Mining Sites. The other facilities have yet to be tested individually in-game.
+The helper reads a temporary local file and uploads encrypted room status. The public repository retains encrypted versions and timestamps. Keep the passphrase and GitHub credentials private. See the [url=https://github.com/WallNutttttts/MoreCleverPals/blob/main/docs/invite.md]setup and privacy guide[/url].
 
-Logging Sites and Stone Pits occasionally receive a dispatch notification below the minimum. We haven't confirmed an early pickup. If Pals are still making frequent trips, you can switch hauling off separately. When reporting a problem, please include your game version, the building, its minimum and its actual stock.
+[h2]Configuration and known limitations[/h2]
+Restart Palworld after installation or an update. In a world, open [b]Esc → Darn Mod Options → MoreCleverPals[/b]. The menu supports English and Simplified Chinese. Select Apply and resume play for one to two seconds. Reopen the menu after changing the language.
 
-Cover icon generated with AI.
+Testing of 0.0.4 on Palworld 1.1.1.106792 confirmed recognition of the Logging Site, Stone Pit and Ore Mining Site. The remaining facilities await individual verification. Logging Sites and Stone Pits may occasionally display a dispatch notification below the minimum. Early collection has not been confirmed. When reporting a problem, include the game version, facility type, configured minimum and actual inventory.
 
+Cover artwork generated with AI.
 design by wallNutttttts and GPT-6.3 Astra Ultra

@@ -48,6 +48,31 @@ class LocalUpgrade(unittest.TestCase):
     def install(self):
         self.b.write_tree(self.dest,self.old,stage=True)
 
+    def test_private_profiles_never_join_source_snapshot(self):
+        root = self.b.ROOT
+        files = root/'tools/source-files.txt'
+        (root/'host').mkdir()
+        for name in ('settings.ini', 'mcp-room.json', 'host.dat'):
+            (root/'host'/name).write_text('fixture')
+            files.write_text('host/'+name+'\n')
+            with self.assertRaises(SystemExit):
+                self.b.project_files({})
+        files.write_text('tools/build.py\n')
+        self.assertEqual(set(self.b.project_files({})), {'tools/build.py'})
+        for bad in ('../settings.ini', 'tools/../host/settings.ini'):
+            files.write_text(bad+'\n')
+            with self.assertRaises(SystemExit):
+                self.b.project_files({})
+
+        # Even a path on the game script allowlist cannot point to an unrelated local file.
+        source = self.b.SOURCE
+        self.b.write_tree(source, self.new, stage=True)
+        script = source/'Scripts'/'Invite.lua'
+        script.unlink()
+        os.link(root/'host'/'settings.ini', script)
+        with self.assertRaisesRegex(SystemExit, 'Unexpected file, directory or link'):
+            self.b.read_source()
+
     def test_upgrade_from_initial_package(self):
         b = self.b
         self.old.pop('Scripts/HaulGate.lua')

@@ -109,7 +109,12 @@ class GitHubTests(OfflineCase):
         for token in ("", "short", TOKEN + "\n"):
             with self.assertRaisesRegex(share.Problem, "^token$"):
                 share.validate(ROOM, token, PASSWORD)
-        for value in ("short", "a"*16, PASSWORD+" ", " "+PASSWORD, PASSWORD*10):
+        for pin in ("000000", "012345", "111111", "123456", "999999"):
+            share.validate(ROOM, TOKEN, pin)
+            share.validate("example/pal-room", share.CLI, pin)
+        with patch.object(share.secrets, "randbelow", side_effect=[0, 123, 999999]):
+            self.assertEqual([share.new_pin() for _ in range(3)], ["000000", "000123", "999999"])
+        for value in (None, "", "12345", "1234567", "12 345", "abc123", "123456\n"):
             with self.assertRaisesRegex(share.Problem, "^password$"):
                 share.validate(ROOM, TOKEN, value)
 
@@ -162,6 +167,41 @@ class GitHubTests(OfflineCase):
         self.assertEqual([put["sha"] for put in puts], ["a"*40, "b"*40])
         self.assertTrue(client.ready)
         self.assertFalse(self.replies)
+
+    def test_stale_writer_cannot_close_another_room(self):
+        other = share.seal(PASSWORD, share.Signal("TEST-OTHER", 3), EPOCH)
+        self.replies = [INFO, 404, {"content": {"sha": "a"*40}}, 409, INFO, existing(other)]
+        publisher = share.Publisher(share.GitHub(ROOM, TOKEN), PASSWORD)
+        signal = share.Signal("TEST-FIRST", 1)
+        publisher.step(signal, EPOCH)
+        with self.assertRaisesRegex(share.Problem, "^409$"):
+            publisher.step(signal, EPOCH+60)
+        for _ in range(2):
+            with self.assertRaisesRegex(share.Problem, "^changed$"):
+                publisher.close()
+        self.assertEqual(sum(r.get_method()=="PUT" for _,r in self.requests), 2)
+        self.assertFalse(self.replies)
+
+    def test_failed_initial_update_preserves_prior_state(self):
+        other = share.seal(PASSWORD, share.Signal("TEST-OTHER", 3), EPOCH)
+        self.replies = [INFO, existing(other), 403, INFO, existing(other)]
+        publisher = share.Publisher(share.GitHub(ROOM, TOKEN), PASSWORD)
+        with self.assertRaisesRegex(share.Problem, "^403$"):
+            publisher.step(share.Signal("TEST-NEXT", 1), EPOCH)
+        publisher.close()
+        self.assertFalse(self.replies)
+        self.assertEqual(sum(r.get_method()=="PUT" for _,r in self.requests), 1)
+
+    def test_lost_response_can_retract_own_packet(self):
+        signal = share.Signal("TEST-SELF", 3)
+        entry = share.seal(PASSWORD, signal, EPOCH)
+        self.replies = [INFO, 404, 500, INFO, existing(entry), {"content":{"sha":"c"*40}}]
+        publisher = share.Publisher(share.GitHub(ROOM, TOKEN), PASSWORD)
+        with patch.object(share, "seal", return_value=entry), self.assertRaisesRegex(share.Problem, "^network$"):
+            publisher.step(signal, EPOCH)
+        publisher.close()
+        self.assertFalse(self.replies)
+        self.assertEqual(json.loads(base64.b64decode(json.loads(self.requests[-1][1].data)["content"])),share.OFFLINE)
 
     def test_reject_wrong_repo_or_unrelated_file(self):
         for info in (dict(INFO, private=True), dict(INFO, full_name="Other/owner"), {}, []):
@@ -304,7 +344,7 @@ class LocalStorageTests(OfflineCase):
                                                   "ProgramFiles(x86)":str(self.folder)}))
         with patch.dict(sys.modules, {"winreg":Mock(),"share":share}):
             self.store = module("windows_store")
-        self.assertEqual(self.store.SAVED, self.folder/"MoreCleverPals"/"host.dat")
+        self.assertEqual(self.store.SAVED, self.folder/"MoreCleverPals"/"settings.ini")
 
     def test_failed_write_removes_unfinished_file(self):
         path = self.folder/"test.dat"
@@ -349,17 +389,20 @@ class LocalStorageTests(OfflineCase):
             return {"crypt32":crypt,"kernel32":kernel}[name]
         with patch.object(ct,"WinDLL",library,create=True):
             store.save(self.folder, ROOM, TOKEN, PASSWORD)
-            self.assertEqual(store.SAVED.read_bytes(),b"opaque-0")
+            saved = store.SAVED.read_bytes()
+            self.assertIn(ROOM.encode(), saved)
+            self.assertNotIn(TOKEN.encode(), saved)
+            self.assertNotIn(PASSWORD.encode(), saved)
             self.assertEqual(store.load(),(str(self.folder), ROOM, TOKEN, PASSWORD))
             with patch.object(os,"replace",side_effect=PermissionError("locked")), self.assertRaises(PermissionError):
                 store.save(self.folder,ROOM,TOKEN,PASSWORD+"-new")
-            self.assertEqual(store.SAVED.read_bytes(),b"opaque-0")
+            self.assertEqual(store.SAVED.read_bytes(), saved)
             self.assertEqual(list(store.SAVED.parent.iterdir()),[store.SAVED])
             store.save(self.folder,ROOM,TOKEN,PASSWORD+"-new")
             self.assertEqual(store.load()[-1],PASSWORD+"-new")
             with self.assertRaisesRegex(share.Problem,"^token$"):
                 store.save(self.folder,ROOM,"invalid",PASSWORD)
-            vault[store.SAVED.read_bytes()] = share.encode(["fixture",ROOM,"invalid",PASSWORD])
+            vault[b"opaque-2"] = share.encode([ROOM,"invalid",PASSWORD])
             with self.assertRaisesRegex(share.Problem,"^token$"):
                 store.load()
         self.assertFalse(buffers)

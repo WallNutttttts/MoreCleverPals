@@ -88,7 +88,7 @@ assert(seen.InviteEnabled.kind=="bool" and cn.defaults.InviteEnabled==false)
 assert(seen.InviteMinutes.kind=="number" and seen.InviteMinutes.integer and seen.InviteMinutes.step==1)
 assert(seen.InviteMinutes.min==1 and seen.InviteMinutes.max==60 and cn.defaults.InviteMinutes==3)
 assert(generated(target).InviteEnabled==false and generated(target).InviteMinutes==3)
-for _,word in ipairs({"GitHub","房主","令牌","密码"}) do
+for _,word in ipairs({"GitHub CLI","房主","令牌","房间口令"}) do
     assert(seen.InviteEnabled.help:find(word,1,true))
 end
 assert(seen.InviteMinutes.help:find("在线状态",1,true) and seen.InviteMinutes.help:find("尽快上传",1,true))
@@ -128,7 +128,7 @@ assert(generated(schemaFile).sections[1].title=="General")
 local english=generated(schemaFile)
 assert(english.sections[5].title=="Invite code sharing" and #english.sections[5].options==2)
 local enInvite=english.sections[5].options
-for _,word in ipairs({"GitHub","host","token","password"}) do assert(enInvite[1].help:find(word,1,true)) end
+for _,word in ipairs({"GitHub CLI","host","token","room PIN"}) do assert(enInvite[1].help:find(word,1,true)) end
 assert(enInvite[2].help:find("online status",1,true) and enInvite[2].help:find("as soon as possible",1,true))
 assert(cfg.InviteEnabled==true and cfg.InviteMinutes==7)
 assert(generated(target).InviteEnabled==true and generated(target).InviteMinutes==7)

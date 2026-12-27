@@ -18,6 +18,7 @@ REPO = "WallNutttttts/MoreCleverPals"
 FILE = "mcp-room.json"
 OFFLINE = {"v": 1, "offline": True}
 AGENT = {"name": "MoreCleverPals", "email": "noreply@github.com"}
+CLI = "GitHub CLI"
 REQUEST = "MoreCleverPals.request"
 SIGNAL = "MoreCleverPals.invite"
 
@@ -35,11 +36,21 @@ def check_room(room):
     return room
 
 
+def new_pin():
+    """Keep leading zeroes all the way from the UI to Web Crypto."""
+    return f"{secrets.randbelow(1_000_000):06d}"
+
+
 def validate(room, token, password):
     check_room(room)
-    if not re.fullmatch(r"github_pat_[a-zA-Z0-9_]{20,250}", token):
+    if token == CLI:
+        if not room.endswith("/pal-room"):
+            raise Problem("cli_room")
+    elif not re.fullmatch(r"github_pat_[a-zA-Z0-9_]{20,250}", token):
         raise Problem("token")
-    if not 16 <= len(password) <= 128 or password.strip() != password or len(set(password)) < 6:
+    # All one million PINs are valid. Continue accepting existing passphrases
+    # so a helper update does not invalidate another host's shared link.
+    if not isinstance(password, str) or not (re.fullmatch(r"[0-9]{6}", password) or len(password) >= 16):
         raise Problem("password")
 
 
@@ -123,11 +134,15 @@ class GitHub:
         self.path = "/contents/" + FILE
         self.sha = None
         self.ready = False
+        self.observed = None
+        self.pending = None
+        self.connected_once = False
+        self.superseded = False
 
     def api(self, path, payload=None, *, missing=False):
         url = "https://api.github.com/repos/" + self.room + path
         headers = {"Accept": "application/vnd.github+json", "Authorization": "Bearer " + self.token,
-                   "Cache-Control": "no-cache", "User-Agent": "MoreCleverPals/0.0.5"}
+                   "Cache-Control": "no-cache", "User-Agent": "MoreCleverPals/0.0.6"}
         if payload is not None:
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(url, data=None if payload is None else encode(payload),
@@ -146,12 +161,16 @@ class GitHub:
             raise Problem("network") from None
 
     def connect(self):
+        self.ready = False
+        if self.superseded:
+            raise Problem("changed")
         info = self.api("")
         if (not isinstance(info, dict) or info.get("private") is not False or
                 str(info.get("full_name", "")).lower() != self.room.lower()):
             raise Problem("public")
         current = self.api(self.path, missing=True)
         self.sha = None
+        data = None
         if current is not None:
             try:
                 data = json.loads(base64.b64decode("".join(current["content"].splitlines()), validate=True))
@@ -161,7 +180,14 @@ class GitHub:
                 self.sha = current["sha"]
             except (ValueError, TypeError, KeyError, AttributeError):
                 raise Problem("file") from None
-        self.ready = True
+        # A timed-out request can have committed successfully. Only resume from
+        # our prior state or our exact pending update. Never replace a third one.
+        if (self.connected_once and data != self.observed and
+                (self.pending is None or data != self.pending)):
+            self.superseded = True
+            raise Problem("changed")
+        self.observed = data
+        self.connected_once = self.ready = True
 
     def put(self, entry):
         if not valid_packet(entry):
@@ -172,6 +198,7 @@ class GitHub:
                    "author": AGENT, "committer": AGENT}
         if self.sha:
             payload["sha"] = self.sha
+        self.pending = entry
         try:
             response = self.api(self.path, payload)
             result = response.get("content") if isinstance(response, dict) else None
@@ -179,6 +206,7 @@ class GitHub:
             if not isinstance(sha, str) or not re.fullmatch("[0-9a-f]{40}", sha):
                 raise Problem("network")
             self.sha = sha
+            self.observed, self.pending = entry, None
         except Exception:
             self.ready = False
             raise
@@ -193,6 +221,8 @@ class Publisher:
         self.due = 0
         self.uncertain = False
         self.missing = 0
+        self.pending = None
+        self.confirmed = None
 
     def step(self, signal, now):
         if signal is None:
@@ -203,7 +233,9 @@ class Publisher:
         self.missing = 0
         if self.uncertain or self.last != signal or now >= self.due:
             self.uncertain = True
-            self.sink.put(seal(self.password, signal, now))
+            self.pending = seal(self.password, signal, now)
+            self.sink.put(self.pending)
+            self.confirmed, self.pending = self.pending, None
             self.last, self.due = signal, now + signal.minutes * 60
             self.uncertain = False
             return True
@@ -211,15 +243,30 @@ class Publisher:
 
     def close(self):
         if self.last or self.uncertain:
+            if isinstance(self.sink, GitHub):
+                if self.sink.superseded:
+                    raise Problem("changed")
+                if not self.sink.ready:
+                    self.sink.connect()
+                if self.sink.observed not in (self.pending, self.confirmed) or self.sink.observed is None:
+                    # A failed first write may have left a previous session untouched.
+                    self.last, self.uncertain = None, False
+                    self.pending = self.confirmed = None
+                    return
             self.sink.put(OFFLINE)
             self.last, self.uncertain = None, False
+            self.pending = self.confirmed = None
 
 
 def run(folder, room, token, password, stop, report):
     """Worker thread. No network operations run on the game or UI thread."""
     validate(room, token, password)
     request = folder / REQUEST
-    sink = GitHub(room, token)
+    if token == CLI:
+        from github_cli import CliGitHub
+        sink = CliGitHub(room)
+    else:
+        sink = GitHub(room, token)
     publisher = Publisher(sink, password)
     start = int(time.time()) + 1
     retry = 0
@@ -255,5 +302,7 @@ def run(folder, room, token, password, stop, report):
         finally:
             try:
                 publisher.close()
+            except Problem as exc:
+                report("changed" if str(exc) == "changed" else "expires")
             except Exception:
                 report("expires")

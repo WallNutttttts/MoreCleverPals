@@ -201,6 +201,54 @@ s.stuck = true
 s:tick(14)
 assert(#s.calls == 1 and s.warnings == 1)
 
+-- An unreadable bag is not proof that a pending serving was rejected.
+for _, fault in ipairs({'broken', 'empty', 'native'}) do
+    s = setup()
+    s.stuck = true
+    local slot = s.slots[1]
+    if fault == 'native' then
+        local submit = slot.RequestUseToCharacter
+        function slot:RequestUseToCharacter(...)
+            submit(self, ...)
+            error('result unavailable after dispatch')
+        end
+    end
+    s:tick(2)
+    assert(#s.calls == 1)
+    if fault == 'broken' then s.broken = true end
+    if fault == 'empty' then slot.n = 0 end
+    s:tick()
+    s.broken, slot.n = false, 20
+    s:tick(8)
+    assert(#s.calls == 1, fault .. ': retried an unconfirmed serving')
+    s.broken = true
+    s:tick()
+    s.broken = false
+    s:tick(3)
+    assert(#s.calls == 1, fault .. ': resumed a blocked meal')
+end
+
+-- A delayed acknowledgement can still resume the same meal.
+s = setup()
+s.stuck = true
+s:tick(2)
+s.slots[1].n = 0
+s:tick()
+s.stuck, s.player.current, s.slots[1].n = false, 70, 19
+s:tick(5)
+assert(#s.calls == 2 and s.player.current == 91 and s.slots[1].n == 18)
+
+-- Losing a party handle for one sample must not cause another request.
+s = setup()
+s.player.current, s.pal.current, s.stuck = 100, 239, true
+s:tick(2)
+local absent = s.pal
+s.pal = nil
+s:tick()
+s.pal = absent
+s:tick(8)
+assert(#s.calls == 1 and s.calls[1] == 2)
+
 s = setup()
 s.cfg.Debug = true
 s.slots[1].TryGetStaticItemData = function(_, out) out.Renamed = {} return true end

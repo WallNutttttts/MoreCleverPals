@@ -131,12 +131,14 @@ end
 
 function Transport:release(site)
     site.hold=false
+    local done=true
     for _, job in pairs(site.jobs) do
         if job.saved ~= nil then
             local ok, err = pcall(setHold, job, false)
-            if not ok then self:warn("restore", err) end
+            if not ok then done=false self:warn("restore", err) end
         end
     end
+    return done
 end
 
 function Transport:sync(site)
@@ -144,7 +146,7 @@ function Transport:sync(site)
     if not valid(model) or model.bDisposed or guid(model:GetInstanceId()) ~= site.id
         or guid(model:GetBaseCampIdBelongTo()) ~= site.camp then
         self:release(site)
-        if site.moduleId then self.gate.byModule[site.moduleId]=nil end
+        self.gate:unbind(site)
         self.sites[site.id] = nil
         return
     end
@@ -152,7 +154,7 @@ function Transport:sync(site)
     local minimum = cfg[site.setting]
     local visible=self.ctx.access and self.ctx.access:visible()
     if not cfg.Enabled or not cfg.TransportEnabled or not minimum or minimum <= 1
-        or (visible and not visible[site.setting]) then
+        or (cfg.UnlockedOnly and not visible) or (visible and not visible[site.setting]) then
         self:release(site)
         site.minimum = nil
         return
@@ -227,7 +229,7 @@ function Transport:source(model,owner,camp)
     end
     if site then
         self:release(site)
-        if site.moduleId then self.gate.byModule[site.moduleId]=nil end
+        self.gate:unbind(site)
     end
     site={model=model,id=ident,camp=base,kind=kind,setting=spec.setting,product=spec.product,multi=spec.multi,
           jobs={},remaining=0}
@@ -412,7 +414,7 @@ function Transport:onWorldChanged()
     -- Objects from a world that has already torn down must not be accessed.
     self.active, self.everMatched, self.nextScan = false, false, 0
     self.gate:reset()
-    self.sites, self.map, self.worldId = {}, nil, nil
+    self.sites, self.map, self.worldId, self.releaseUntil = {}, nil, nil, nil
 end
 
 function Transport:tick()
@@ -422,14 +424,27 @@ function Transport:tick()
     if self.worldId ~= id then self:onWorldChanged() end
     if not id then return end
     if not cfg.Enabled or not cfg.TransportEnabled then
-        if self.active then
-            for _, site in pairs(self.sites) do self:release(site) end
-            self.gate:flush(true)
+        if self.worldId then
+            -- Stop new work immediately, but keep a short window to finish
+            -- restoring failed native writes in the same live world.
+            self.active, self.nextScan = false, 0
+            self.releaseUntil = self.releaseUntil or self.clock + 5
+            local done=true
+            for _, site in pairs(self.sites) do
+                site.minimum=nil
+                if not self:release(site) then done=false end
+            end
+            if not self.gate:flush(true) or not done then
+                if self.clock < self.releaseUntil then return end
+                self:warn("cleanup",cfg.Language=="zh"
+                    and "运输限制已停用，但部分搬运设置未能恢复。请重新载入世界。"
+                    or "Transport limits are off, but some settings could not be restored. Please reload the world.")
+            end
             self:onWorldChanged()
         end
         return
     end
-    self.worldId, self.active = id, true
+    self.worldId, self.active, self.releaseUntil = id, true, nil
     if self.clock >= self.nextScan then
         self.nextScan = self.clock + DISCOVERY_PERIOD
         self:discover(world)

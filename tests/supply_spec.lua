@@ -238,6 +238,14 @@ assert(wood:offer()==1 and wood2:offer()==51 and stone:offer()==0)
 cfg.LoggingMin=100
 mod:onConfigChanged()
 assert(wood:offer()==0)
+-- The same building can acquire a replacement output module.
+local oldModule=wood.module
+wood.module=obj(9001,{AllSlotAttribute={1,2,4},SlotAttributeIndexes={{Attribute=2}},site=wood})
+function wood.model:GetItemContainerModule() return wood.module end
+mod:tick()
+wood:produce(1)
+assert(wood:offer()==0 and not mod.gate.byModule[oldModule:GetAddress()],
+    "replacement module did not inherit the gate")
 mod:beforeWorldChange()
 assert(wood:offer()==1 and stone:offer()==99 and wood2:offer()==51)
 assert(not next(mod.gate.frames) and not next(mod.gate.byModule))
@@ -335,8 +343,51 @@ assert(idleSynth:offer()==1)
 for _,s in ipairs(sites) do
     assert(s:offer()==s.tray.qty,s.kind.." did not restore native supply")
 end
-mod:stop()
-assert(not next(callbacks))
 local full=table.concat(logs,"\n")
 assert(not full:find("WARN",1,true),full)
 assert(full:find("scoped CannotTransport",1,true) and full:find("unreserved ",1,true))
+
+-- A single native write failure must not strand all temporary slot flags.
+mod:tick()
+local m=sites[1].module
+local attr,fail=2,true
+m.SlotAttributeIndexes[1]=setmetatable({},{
+    __index=function(_,key) if key=="Attribute" then return attr end end,
+    __newindex=function(_,key,v)
+        assert(key=="Attribute")
+        if fail and v==2 then error("slot is temporarily read-only") end
+        attr=v
+    end
+})
+pre(m)
+assert(attr==4 and m.AllSlotAttribute[2]==4)
+post(m)
+assert(m.AllSlotAttribute[2]==2,"one failed edit prevented unrelated restoration")
+fail=false
+mod:tick()
+assert(attr==2 and not next(mod.gate.frames),"lost a pending slot restoration")
+
+-- Disabling must retry a failed native refresh without reactivating hooks.
+local refresh=dir.OnUpdateMapObjectContainer
+function dir:OnUpdateMapObjectContainer(module)
+    if module==m then error("native refresh is temporarily unavailable") end
+    refresh(self,module)
+end
+cfg.TransportEnabled=false
+mod:onConfigChanged()
+assert(not mod.active and sites[1]:offer()==0)
+dir.OnUpdateMapObjectContainer=refresh
+mod:tick()
+assert(sites[1]:offer()==sites[1].tray.qty and not next(mod.sites),"disabled site did not reopen")
+cfg.TransportEnabled=true
+mod:onConfigChanged()
+
+-- If the old world is already gone, drop unfinished callbacks untouched.
+pre(m)
+local touched=false
+function m:IsValid() touched=true return false end
+world=nil
+mod:onWorldChanged()
+assert(not touched and not next(mod.gate.frames),"accessed a disposed module during world reset")
+mod:stop()
+assert(not next(callbacks))

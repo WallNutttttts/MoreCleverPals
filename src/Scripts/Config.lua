@@ -1,5 +1,6 @@
 -- Only a data file is read. No INI entry is evaluated as Lua.
 local C = {}
+local INI_LIMIT = 65536
 -- One ordered catalog for the INI, translated menu, unlock checks and production.
 -- Building IDs and technology row names are distinct, even for the two log sites.
 C.sites = {
@@ -34,12 +35,12 @@ local ranges = {
 local comments = {
     Language="zh 中文 / en English",
     ShowCoordinates="在左上角显示地图坐标 / Show map coordinates in the upper-left corner",
-    BaseFeedEnabled="据点进食，停吃值必须高于开吃值 / Base meals, stop must exceed start",
-    FeedBagEnabled="饲料袋，50 保留原版 / Feed bag, 50 leaves vanilla behavior",
-    TransportEnabled="独立设施累计，单位为件 / Inventory per facility, in items",
+    BaseFeedEnabled="据点帕鲁停止进食的饱食度须高于开始值 / Base meals require a higher stop threshold than start threshold",
+    FeedBagEnabled="饲料袋的目标值设为 50 时沿用游戏默认行为 / Set a feed bag target to 50 for normal feeding",
+    TransportEnabled="各设施独立计算库存，单位为件 / Each facility counts its own stock in items",
     UnlockedOnly="仅显示和管理已解锁设施 / Show and manage unlocked sites only",
     InviteEnabled="允许配套工具读取房主邀请码 / Allow the companion app to read the host's invite code",
-    InviteMinutes="在线状态更新间隔（分钟），换码时尽快上传 / Online status interval in minutes. New codes upload promptly.",
+    InviteMinutes="在线状态更新间隔（分钟），邀请码变更后尽快上传 / Online status interval in minutes. New codes upload promptly.",
     Debug="排查问题时开启 / Enable for diagnostics"
 }
 for _,site in ipairs(C.sites) do
@@ -69,7 +70,7 @@ function C.merge(source, patch)
 end
 
 function C.parse(data)
-    if type(data) ~= "string" or #data>65536 then return nil,"Expected a small text file" end
+    if type(data) ~= "string" or #data>INI_LIMIT then return nil,"Expected a small text file" end
     local values, section = {}, false
     for line in data:gsub("^\239\187\191",""):gmatch("[^\r\n]+") do
         line = line:match("^%s*(.-)%s*$")
@@ -120,11 +121,13 @@ function C.encode(t)
     return table.concat(lines,"\n").."\n"
 end
 
-function C.read(path)
+function C.read(path, limit)
     local f, err, code=io.open(path,"rb")
     if not f then return nil,err,code end
-    local s, reason = f:read("*a")
+    local s, reason = f:read(limit or "*a")
     f:close()
+    -- A bounded read at EOF returns nil even for an existing empty file.
+    if not s and not reason then s="" end
     return s, reason
 end
 local function store(path, data)
@@ -132,7 +135,7 @@ local function store(path, data)
     if not f then return false,err end
     local ok, reason=f:write(data)
     local closed, closeErr=f:close()
-    if not ok or not closed or C.read(path)~=data then
+    if not ok or not closed or C.read(path,#data+1)~=data then
         return false,reason or closeErr or "File verification failed"
     end
     return true
@@ -141,7 +144,9 @@ end
 -- Compare-and-replace. On Windows rename cannot replace an existing destination.
 -- Only touch this mod's own staging files. Keep a recoverable copy on failed swap.
 function C.write(path,data,expected)
-    local old,err,code=C.read(path)
+    -- One extra byte detects a longer file without loading an unrelated edit.
+    local limit=type(expected)=="string" and #expected+1 or (expected==false and 1 or nil)
+    local old,err,code=C.read(path,limit)
     if not old and (code~=2 and err) then return false,err end
     if (expected==false and old~=nil) or (type(expected)=="string" and old~=expected) then
         return false,"File changed, please retry"
@@ -153,12 +158,12 @@ function C.write(path,data,expected)
         return ok,why
     end
     local tmp,backup = path..".morecleverpals.tmp",path..".morecleverpals.bak"
-    if C.read(backup) and not old then return false,"Check recovery file "..backup end
+    if not old and C.read(backup,1) then return false,"Check recovery file "..backup end
     local ok,why=store(tmp,data)
     if not ok then return false,why end
-    if C.read(path)~=old then os.remove(tmp) return false,"Concurrent edit" end
+    if C.read(path,old and #old+1 or 1)~=old then os.remove(tmp) return false,"Concurrent edit" end
     if old then
-        if C.read(backup) then os.remove(tmp) return false,"Check recovery file "..backup end
+        if C.read(backup,1) then os.remove(tmp) return false,"Check recovery file "..backup end
         ok,why=os.rename(path,backup)
         if not ok then os.remove(tmp) return false,why end
     end
@@ -168,7 +173,7 @@ function C.write(path,data,expected)
         os.remove(tmp)
         return false,why
     end
-    if C.read(path)~=data then return false,"Verify file "..path end
+    if C.read(path,#data+1)~=data then return false,"Verify file "..path end
     if old then os.remove(backup) end
     return true
 end
@@ -191,7 +196,7 @@ function C.open(path, log, changed)
         commit(nextConfig,data)
         return true
     end
-    local first,reason,code = C.read(path)
+    local first,reason,code = C.read(path,INI_LIMIT+1)
     if first then
         if not load(first) then live.Enabled=false end
     elseif code==2 then
@@ -204,7 +209,7 @@ function C.open(path, log, changed)
         live.Enabled=false
     end
     local function poll()
-        local value=C.read(path)
+        local value=C.read(path,INI_LIMIT+1)
         if not value or value==current then
             pending=nil
             if value==current and current then observed,externalInvalid=current,false end
@@ -217,12 +222,18 @@ function C.open(path, log, changed)
         return load(value)
     end
     local function apply(patch)
+        -- The menu can be saved between our two INI polls. Let the caller keep
+        -- that edit pending until the incoming INI has been accepted or rejected.
+        if pending then return false,"Waiting for the INI edit to finish",true end
         if externalInvalid or not current then return false,"Correct the INI before saving from the menu" end
         local nextConfig,why=C.merge(live,patch)
         if not nextConfig then return false,why end
         local data=C.encode(nextConfig)
         local ok,problem=C.write(path,data,current)
-        if not ok then return false,problem end
+        if not ok then
+            local latest=C.read(path,INI_LIMIT+1)
+            return false,problem,latest~=nil and latest~=current
+        end
         if data~=current then commit(nextConfig,data) end
         return true
     end

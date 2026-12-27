@@ -53,6 +53,17 @@ test("anonymous Contents request has a single fixed origin, default branch and n
   }
 })
 
+test("a timeout while reading the response is a connection issue, not corrupt room data", async () => {
+  const controller = new AbortController()
+  await assert.rejects(readRoom("demo/room", controller.signal, async () => ({
+    ok: true,
+    json: async () => {
+      controller.abort()
+      throw controller.signal.reason
+    }
+  })), /network/)
+})
+
 test("only v1 offline or complete, well-formed encrypted envelopes are accepted", () => {
   assert.equal(parsePacket(api({ v: 1, offline: true })), null)
   for (const data of [
@@ -194,4 +205,91 @@ test("wrong key, user lock, stale decryption and stale network completion cannot
   assert.equal(s.room.repo, "demo/other")
   assert.equal(s.room.status, "loading")
   assert.equal(s.room.invite, null)
+})
+
+test("a sleeping tab checks an overdue room before showing or copying the old invite", async () => {
+  const s = setup()
+  await s.room.select("demo/room")
+  await s.room.unlock(pass)
+  await s.room.visibility(false)
+  s.time += 91000
+  let finish
+  s.room.read = () => new Promise(resolve => { finish = resolve })
+  let displayed = false
+  s.room.change = () => { displayed ||= Boolean(s.room.invite) }
+  const resume = s.room.visibility(true)
+  const copyable = Boolean(s.room.invite)
+  finish(null)
+  await resume
+  assert.equal(displayed, false)
+  assert.equal(copyable, false)
+  assert.equal(s.room.status, "offline")
+  assert.equal(s.room.invite, null)
+})
+
+test("the same expired packet stays expired until the host publishes a different invite", async () => {
+  const s = setup()
+  await s.room.select("demo/room")
+  await s.room.unlock(pass)
+  s.time = original.expires * 1000
+  s.response = structuredClone(packet)
+  await s.room.tick()
+  assert.equal(s.room.status, "expired")
+  assert.equal(s.room.invite, null)
+  s.time += 90000
+  s.response = parsePacket(api(encrypt({ ...original, updated: now + 270, expires: now + 450 }, pass)))
+  await s.room.tick()
+  assert.equal(s.room.status, "locked")
+  assert.equal(s.room.invite, null)
+  await s.room.unlock(pass)
+  assert.equal(s.room.invite.expires, now + 450)
+})
+
+test("a first unlock after expiry does not prompt for the same expired room again", async () => {
+  const s = setup()
+  s.time = original.expires * 1000
+  await s.room.select("demo/room")
+  await s.room.unlock(pass)
+  assert.equal(s.room.status, "expired")
+  s.time += 90000
+  await s.room.tick()
+  assert.equal(s.room.status, "expired")
+  assert.equal(s.room.canLock, false)
+})
+
+test("locking during a resumed refresh invalidates both the old packet and late completion", async () => {
+  const s = setup()
+  await s.room.select("demo/room")
+  await s.room.unlock(pass)
+  await s.room.visibility(false)
+  s.time += 91000
+  const read = s.room.read
+  let finish
+  s.room.read = () => new Promise(resolve => { finish = resolve })
+  const resume = s.room.visibility(true)
+  const canLock = s.room.canLock
+  s.room.lock()
+  finish(packet)
+  await resume
+  assert.equal(canLock, true)
+  assert.equal(s.room.canLock, false)
+  await s.room.unlock(pass)
+  assert.equal(s.room.invite, null)
+  s.room.read = read
+  s.time += 3000
+  await s.room.tick()
+  assert.equal(s.room.status, "locked")
+  assert.equal(s.room.invite, null)
+})
+
+test("an invite cannot be copied in the interval between a clock rollback and the next tick", async () => {
+  const s = setup()
+  await s.room.select("demo/room")
+  await s.room.unlock(pass)
+  s.time += 30000
+  await s.room.tick()
+  s.time -= 10000
+  assert.equal(Boolean(s.room.invite), false)
+  await s.room.tick()
+  assert.equal(s.room.status, "clock")
 })

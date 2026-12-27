@@ -19,10 +19,10 @@ function Menu.schema(language, visible)
             min=min, max=max, step=1, help=help, live=true}
     end
     local function section(title, options) return {title=title, options=options} end
-    local stockHelp = tr("每座设施单独计数。设为 1 取消限制。每趟能搬多少仍由帕鲁决定。",
-                         "Counts each site separately. Set to 1 to lift the minimum. Carrying capacity stays unchanged.")
-    local feedHelp = tr("设为 50 沿用原版。高于 50 时尝试从食袋补餐，最后一口可能超过目标。",
-                        "Set to 50 for normal feeding. Higher values request extra servings. The last bite may exceed the target.")
+    local stockHelp = tr("各设施独立计数。设为 1 可取消起搬限制。此设置不影响单次搬运量。",
+                         "Each site counts its own stock. Set to 1 to remove the minimum. Carrying capacity stays unchanged.")
+    local feedHelp = tr("设为 50 时沿用游戏默认行为。高于 50 时从饲料袋补充食物，最后一份可能使饱食度超过目标。",
+                        "Set to 50 for normal feeding. Higher targets use extra servings from the feed bag. The last serving may exceed the target.")
     local hauling = {
         toggle("TransportEnabled", tr("启用起搬数量", "Use collection minimums"),
             tr("按设施设置开始搬运的库存量。", "Set how much each site must store before hauling starts.")),
@@ -36,8 +36,8 @@ function Menu.schema(language, visible)
     local page = {
         schemaVersion=4, tab="MoreCleverPals", order=100,
         target="MoreCleverPals_user", live=true, defaults={},
-        note=tr("应用后请完全退出 Esc 菜单，回到游戏片刻再打开，以刷新语言和设施列表。",
-                "After Apply, close Esc completely and resume play briefly. Reopen to refresh the language and sites."),
+        note=tr("点击“应用”后，退出整个 Esc 菜单并返回游戏。稍后重新打开菜单即可刷新语言和设施列表。",
+                "Click Apply and close the Esc menu. Resume play briefly, then reopen the menu to refresh the language and site list."),
         sections={
             section(tr("常规", "General"), {
                 {path="Language", label="语言 / Language", kind="enum", live=true,
@@ -57,10 +57,11 @@ function Menu.schema(language, visible)
                 toggle("BaseFeedEnabled", tr("管理据点进食", "Manage base meals"),
                     tr("使用据点饲料箱里的食物。", "Uses food from the base feed box.")),
                 number("BaseStart", tr("开始进食 (%)", "Start eating (%)"), 1, 99,
-                    tr("饱食度降至此处时去吃饭。请设得比停止值低。", "Send Pals to eat at this level. Set it below the stop level.")),
+                    tr("饱食度降至此值时，帕鲁会前往进食。此值须低于停止进食的设定值。",
+                       "Pals seek food at this hunger level. Set it below the stop threshold.")),
                 number("BaseStop", tr("停止进食 (%)", "Stop eating (%)"), 2, 100,
-                    tr("必须高于开始进食的数值，否则本次设置会被拒绝。",
-                       "Must exceed the start level or these changes will be rejected.")),
+                    tr("此值须高于开始进食的设定值，否则本次更改不会生效。",
+                       "Set this above the start threshold. Otherwise, the changes will not take effect.")),
             }),
             section(tr("随身饲料袋", "Feed bag"), {
                 toggle("FeedBagEnabled", tr("管理自动进食", "Manage automatic meals"),
@@ -71,15 +72,16 @@ function Menu.schema(language, visible)
             section(tr("分批搬运", "Batch hauling"), hauling),
             section(tr("邀请码分享", "Invite code sharing"), {
                 toggle("InviteEnabled", tr("允许读取邀请码", "Allow invite code access"),
-                    tr("允许配套工具读取房主的邀请码。请另行打开 GitHub 上的配套工具，在那里设置令牌和密码。",
-                       "Let the companion app read the host's invite code. Open the app from GitHub to set the token and password.")),
+                    tr("允许配套工具读取房主的邀请码。请在工具中设置房间口令，并使用 GitHub CLI 或令牌授权。",
+                       "Allow the companion app to read the host's invite code. Set a room PIN and use GitHub CLI or a token in the app.")),
                 number("InviteMinutes", tr("在线状态更新间隔（分钟）", "Keepalive interval (minutes)"), 1, 60,
                     tr("工具按此间隔更新在线状态。邀请码更换后会尽快上传，无需等待下次更新。",
                        "The app refreshes online status at this interval. New invite codes upload as soon as possible.")),
             }),
             section(tr("诊断", "Diagnostics"), {
                 toggle("Debug", tr("详细日志", "Detailed logging"),
-                    tr("排查问题时开启，记录在 UE4SS.log。", "Enable for troubleshooting in UE4SS.log.")),
+                    tr("开启后将诊断信息写入 UE4SS.log，便于排查问题。",
+                       "Write additional diagnostic information to UE4SS.log for troubleshooting.")),
             }),
         },
     }
@@ -325,6 +327,7 @@ function Menu:tick()
         self.ctx.log("WARN", "Ignored malformed DarnMenu values. INI unchanged.")
         return
     end
+    local previous = self.last
     self.last = raw
     -- An older Esc instance can still submit defaults for now-hidden sites.
     if visible then
@@ -341,7 +344,12 @@ function Menu:tick()
         end
     end
     if next(edits) then
-        local ok, err = self.ctx.apply(edits)
+        local ok, err, retry = self.ctx.apply(edits)
+        if not ok and retry then
+            -- Re-read the pending menu save against the next stable INI.
+            self.last=previous
+            return
+        end
         if not ok then self.ctx.log("WARN", "DarnMenu update rejected. " .. tostring(err)) end
     end
     -- Restore hidden or rejected values even if no setting was applied.

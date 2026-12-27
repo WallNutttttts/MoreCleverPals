@@ -141,3 +141,17 @@ assert(page().defaults.StoneMin==nil)
 visible.StoneMin=true
 m:tick()
 assert(Schemas.currentValues(page(),Writers.read(target)).StoneMin==333)
+
+-- Saving in DarnMenu during the first of two INI polls must not discard the
+-- user's other edit. The changed INI value wins only the conflicting field.
+local external=Config.merge(c.get(),{StoneMin=811})
+assert(Config.write(ini,Config.encode(external),Config.read(ini)))
+assert(Writers.apply(target,{StoneMin=222,LoggingMin=499}))
+assert(not c.poll())
+m:tick()
+assert(Writers.read(target).LoggingMin==499, "pending menu edit lost")
+assert(c.poll())
+m:tick()
+local merged=assert(Config.parse(Config.read(ini)))
+assert(merged.StoneMin==811 and merged.LoggingMin==499)
+assert(Writers.read(target).StoneMin==811 and Writers.read(target).LoggingMin==499)

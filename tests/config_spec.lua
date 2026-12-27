@@ -110,3 +110,39 @@ for _,spec in ipairs(c.sites) do
     for _,n in ipairs({0,-1,1.2,10000,"10"}) do assert(not c.merge(nil,{[k]=n})) end
     for _,n in ipairs({1,9999}) do assert(c.parse(c.encode(c.merge(nil,{[k]=n})))[k]==n) end
 end
+
+-- Only a pending external edit calls for a retry. A stable invalid file must
+-- remain intact until the user fixes it.
+local bounded=c.open(path,log)
+local savedIni=c.read(path)
+local oversized=savedIni..";"..("x"):rep(131072)
+assert(c.write(path,oversized,savedIni))
+assert(#c.read(path,65537)==65537 and not c.parse(c.read(path,65537)))
+assert(not c.write(path,"overwrite",savedIni))
+local ok,_,retry=bounded.apply({ShowCoordinates=false})
+assert(not ok and retry)
+assert(not bounded.poll())
+ok,_,retry=bounded.apply({ShowCoordinates=false})
+assert(not ok and retry)
+assert(not bounded.poll())
+ok,_,retry=bounded.apply({ShowCoordinates=false})
+assert(not ok and not retry and c.read(path)==oversized)
+assert(c.write(path,"",oversized))
+assert(c.read(path,1)=="" and not c.write(path,savedIni,false))
+assert(not bounded.poll() and not bounded.poll())
+assert(c.write(path,savedIni,"") and not bounded.poll())
+assert(bounded.apply({ShowCoordinates=false}))
+
+-- A failed swap restores both the original bytes and the in-memory state.
+local rename=os.rename
+local snapshot=c.read(path)
+local tmp,bak=path..".morecleverpals.tmp",path..".morecleverpals.bak"
+os.rename=function(from,to)
+    if from==tmp and to==path then return nil,"simulated rename failure" end
+    return rename(from,to)
+end
+ok,_,retry=bounded.apply({ShowCoordinates=true})
+os.rename=rename
+assert(not ok and not retry and not bounded.get().ShowCoordinates)
+assert(c.read(path)==snapshot and not c.read(tmp) and not c.read(bak))
+assert(bounded.apply({ShowCoordinates=true}) and c.parse(c.read(path)).ShowCoordinates)

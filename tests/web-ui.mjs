@@ -27,16 +27,16 @@ function target() {
     focus() {},
     setAttribute(key, value) { this.attributes[key] = value },
     addEventListener(type, fn) { listeners.set(type, fn) },
-    trigger(type) {
+    trigger(type, fields = {}) {
       assert.ok(listeners.has(type), type)
-      return listeners.get(type)({ preventDefault() {} })
+      return listeners.get(type)({ preventDefault() {}, ...fields })
     }
   }
 }
 
 function fixture() {
   const salt = randomBytes(16), iv = randomBytes(12)
-  const key = pbkdf2Sync("test only", salt, 600000, 32, "sha256")
+  const key = pbkdf2Sync("001234", salt, 600000, 32, "sha256")
   const cipher = createCipheriv("aes-256-gcm", key, iv)
   const updated = Math.floor(Date.now() / 1000)
   const body = JSON.stringify({ code: "DEMO-ONLY", updated, expires: updated + 1800 })
@@ -106,7 +106,11 @@ test("visitor flow validates the route, switches language, unlocks, copies and c
   await pause(0)
   assert.equal($("unlock").hidden, false)
   assert.equal($("address").textContent, "demo/room")
-  $("password").value = "test only"
+  assert.match($("hint").textContent, /six-digit/)
+  $("zh").trigger("click")
+  assert.match($("hint").textContent, /6 位数字口令/)
+  $("en").trigger("click")
+  $("password").value = "001234"
   $("unlock").trigger("submit")
   assert.equal($("password").value, "")
   for (let i = 0; $("result").hidden && i < 300; i++) await pause(10)
@@ -130,5 +134,15 @@ test("visitor flow validates the route, switches language, unlocks, copies and c
   $("change").trigger("click")
   assert.equal($("password").value, "")
   assert.equal($("room").hidden, true)
+  page.hidden = true
+  page.trigger("visibilitychange")
+  browser.trigger("pagehide")
+  url.hash = "#demo/other"
+  page.hidden = false
+  globals.navigator.onLine = false
+  browser.trigger("pageshow", { persisted: true })
+  assert.equal($("address").textContent, "demo/other")
+  assert.equal($("status").textContent, "Connection unavailable")
+  assert.equal($("code").textContent, "")
   assert.deepEqual(requests, ["https://api.github.com/repos/demo/room/contents/mcp-room.json"])
 })

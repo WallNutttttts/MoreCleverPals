@@ -55,6 +55,18 @@ assert(settings.FullStomachPalStartEatFood==30 and settings.BaseCampWorkerFinish
 request.RecoverSatietyTo,request.RecoverStatusType=100,1
 hook(context)
 assert(request.RecoverSatietyTo==100,"sickness was changed")
+request.RecoverStatusType="NotHungry"
+hook(context)
+assert(request.RecoverSatietyTo==100,"an unknown status was treated as hunger")
+request.RecoverStatusType="EPalBaseCampRecoverStatusType::Hungry"
+local getMax=meter.GetMaxFullStomach
+meter.GetMaxFullStomach=function() return 0/0 end
+hook(context)
+assert(request.RecoverSatietyTo==100,"invalid hunger target was written")
+meter.GetMaxFullStomach=getMax
+hook(context)
+assert(request.RecoverSatietyTo==384)
+request.RecoverSatietyTo=100
 request.RecoverStatusType=0
 authority=false
 hook(context)
@@ -95,3 +107,48 @@ b=B.new(ctx)
 b:start()
 b:tick()
 assert(not b.applied and count==1)
+
+-- Keep the original values if the settings object is unavailable on disable.
+world.dead=false
+settings.FullStomachPalStartEatFood=48
+settings.BaseCampWorkerFinishEatingFullStomach=51
+b=B.new(ctx)
+b:start()
+b:tick()
+settings.dead=true
+apply({BaseFeedEnabled=false})
+assert(not b.applied)
+settings.dead=false
+b:tick()
+assert(settings.FullStomachPalStartEatFood==48 and settings.BaseCampWorkerFinishEatingFullStomach==51,
+    "lost the settings snapshot after a transient read failure")
+
+-- A failed hot edit must still roll back the last confirmed override.
+local backing=settings
+local failValue,silent=88,false
+settings=setmetatable({}, {__index=backing,__newindex=function(_,k,v)
+    if k=="BaseCampWorkerFinishEatingFullStomach" and v==failValue then
+        if silent then return end
+        error("write unavailable")
+    end
+    backing[k]=v
+end})
+apply({BaseFeedEnabled=true})
+assert(settings.BaseCampWorkerFinishEatingFullStomach==85)
+apply({BaseStart=35,BaseStop=88})
+assert(settings.FullStomachPalStartEatFood==48 and settings.BaseCampWorkerFinishEatingFullStomach==51,
+    "a rejected edit left an earlier override behind")
+-- A restoration failure is retryable, but an external change must win.
+failValue=51
+b:tick()
+apply({BaseFeedEnabled=false})
+assert(settings.FullStomachPalStartEatFood==48 and settings.BaseCampWorkerFinishEatingFullStomach==88)
+backing.FullStomachPalStartEatFood=47
+failValue=nil
+b:tick()
+assert(settings.FullStomachPalStartEatFood==47 and settings.BaseCampWorkerFinishEatingFullStomach==51)
+apply({BaseFeedEnabled=true})
+failValue,silent=89,true
+apply({BaseStop=89})
+assert(settings.BaseCampWorkerFinishEatingFullStomach==51,"ignored write lost the last confirmed override")
+b:stop()

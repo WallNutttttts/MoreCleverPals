@@ -1,5 +1,8 @@
 """Windows user-scoped secret storage and Steam library discovery."""
+import base64
+import configparser
 import ctypes as ct
+import io
 from ctypes import wintypes as wt
 import json
 import os
@@ -7,9 +10,10 @@ from pathlib import Path
 import re
 import winreg
 
-from share import atomic_write, encode, validate
+from share import CLI, atomic_write, encode, validate
 
-SAVED = Path(os.environ["LOCALAPPDATA"]) / "MoreCleverPals" / "host.dat"
+SAVED = Path(os.environ["LOCALAPPDATA"]) / "MoreCleverPals" / "settings.ini"
+LEGACY = SAVED.with_name("host.dat")
 SUFFIX = Path("steamapps/common/Palworld/Mods/NativeMods/UE4SS/Mods/shared")
 
 
@@ -37,16 +41,83 @@ def protect(data, decrypt=False):
         kernel.LocalFree(dest.data)
 
 
-def save(folder, room, token, password):
+def settings():
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.optionxform = str
+    if SAVED.is_file():
+        cfg.read_string(SAVED.read_text(encoding="utf-8-sig"))
+    return cfg
+
+
+def save(folder, room, token, password, *, first_setup=None):
     validate(room, token, password)
     SAVED.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write(SAVED, protect(encode([str(folder), room, token, password])))
+    cfg = settings()
+    if first_setup is not None:
+        cfg["FirstRun"] = {"InviteMinutes": str(first_setup)}
+    cfg["Host"] = {
+        "SharedFolder": str(folder),
+        "Repository": room,
+        "Authentication": "github-cli" if token == CLI else "fine-grained-token",
+    }
+    # Bind the encrypted secrets to the selected repository. A changed INI cannot
+    # redirect an old password or a token to an unrelated destination.
+    cfg["Windows"] = {"Protected": base64.b64encode(protect(encode([room, token, password]))).decode("ascii")}
+    out = io.StringIO()
+    out.write("; MoreCleverPals / private local settings / 本机设置，请勿分享\n")
+    cfg.write(out)
+    atomic_write(SAVED, out.getvalue().encode("utf-8"))
 
 
 def load():
-    folder, room, token, password = json.loads(protect(SAVED.read_bytes(), True))
+    if not SAVED.exists():
+        folder, room, token, password = json.loads(protect(LEGACY.read_bytes(), True))
+        validate(room, token, password)
+        return folder, room, token, password
+    cfg = settings()
+    host = cfg["Host"]
+    raw = base64.b64decode(cfg["Windows"]["Protected"], validate=True)
+    room, token, password = json.loads(protect(raw, True))
     validate(room, token, password)
-    return folder, room, token, password
+    auth = "github-cli" if token == CLI else "fine-grained-token"
+    if host["Repository"] != room or host["Authentication"] != auth:
+        raise ValueError("Settings do not match protected data")
+    return host["SharedFolder"], room, token, password
+
+
+def initialize_game(folder):
+    """Apply an explicitly queued first-run setting only when the game understands it."""
+    if not SAVED.is_file():
+        return True
+    cfg = settings()
+    if "FirstRun" not in cfg:
+        return True
+    minutes = cfg.getint("FirstRun", "InviteMinutes")
+    if not 1 <= minutes <= 60 or folder != Path(cfg["Host"]["SharedFolder"]):
+        raise ValueError("Invalid first run")
+    scripts = folder.parent / "MoreCleverPals" / "Scripts"
+    if not all((scripts / n).is_file() for n in ("main.lua", "Invite.lua", "Config.lua")):
+        return False
+    if (b'attach("Invite")' not in (scripts / "main.lua").read_bytes() or
+            b"InviteMinutes" not in (scripts / "Config.lua").read_bytes()):
+        return False
+    ini = folder / "MoreCleverPals.ini"
+    data = ini.read_bytes()
+    if not re.search(rb"(?m)^\[MoreCleverPals\]\s*$", data.removeprefix(b"\xef\xbb\xbf")):
+        raise ValueError("Wrong config")
+    # Never overwrite a preference the player has already set in the new menu.
+    if not re.search(rb"(?m)^\s*Invite(?:Enabled|Minutes)\s*=", data):
+        nl = b"\r\n" if b"\r\n" in data else b"\n"
+        new = data + (b"" if data.endswith(b"\n") else nl)
+        new += b"InviteEnabled=true" + nl + f"InviteMinutes={minutes}".encode("ascii") + nl
+        if ini.read_bytes() != data:
+            return False
+        atomic_write(ini, new)
+    cfg.remove_section("FirstRun")
+    out = io.StringIO()
+    cfg.write(out)
+    atomic_write(SAVED, out.getvalue().encode("utf-8"))
+    return True
 
 
 def locate():

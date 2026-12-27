@@ -40,6 +40,7 @@ function StaticConstructObject(c,outer)
         SetFont=store("Font"),SetVisibility=store("vis"),SetColorAndOpacity=store("color"),
         SetShadowColorAndOpacity=store("shadow"),SetShadowOffset=store("offset"),
         GetParent=function(self) return self.parent end,
+        RemoveFromParent=function(self) self.parent=nil end,
         SetText=function(self,t) self.text=t self.updates=self.updates+1 end})
     labels[#labels+1]=label
     return label
@@ -137,3 +138,35 @@ overlay:tick()
 assert(#labels==4 and labels[4].vis==4)
 overlay:stop()
 assert(labels[4].vis==1)
+
+-- A stale first result must not prevent a later live HUD from being selected.
+local stale,usable=host(),host()
+stale.GetOwningPlayer=function() error("retired widget") end
+debugHosts,layouts={stale,usable},{}
+local recovered=Hud.new(ctx)
+recovered:tick()
+assert(recovered.label and recovered.label.outer==usable.WidgetTree)
+local oldLabel,replacement=recovered.label,host()
+usable.GetOwningPlayer=stale.GetOwningPlayer
+debugHosts={usable,replacement}
+recovered:tick()
+assert(oldLabel.vis==1 and recovered.label.outer==replacement.WidgetTree)
+recovered:stop()
+
+-- A failed slot setter after AddChildToCanvas must not leave a hidden child
+-- behind on each retry.
+local broken=host()
+debugHosts={broken}
+local panel=broken.WidgetTree.RootWidget
+local add=panel.AddChildToCanvas
+function panel:AddChildToCanvas(child)
+    local slot=add(self,child)
+    slot.SetPosition=function() error("unsupported layout") end
+    return slot
+end
+local retry=Hud.new(ctx)
+retry:tick()
+assert(not retry.label and labels[#labels].parent==nil, "orphaned coordinate label")
+panel.AddChildToCanvas=add
+for i=1,5 do retry:tick() end
+assert(retry.label and retry.label.vis==4)

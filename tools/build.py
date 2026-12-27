@@ -31,9 +31,8 @@ def check(value, message):
         raise SystemExit(message)
 
 def read_source():
-    paths = {p.relative_to(SOURCE).as_posix() for p in SOURCE.rglob('*') if p.is_file()}
-    check(paths == set(FILES), f'Unexpected source tree: {paths ^ set(FILES)}')
-    content = {name:(SOURCE / name).read_bytes() for name in FILES}
+    content = snapshot(SOURCE)
+    check(set(content) == set(FILES), f'Unexpected source tree: {set(content) ^ set(FILES)}')
     info = json.loads(content['Info.json'])
     check(info['ModName'] == info['PackageName'] == NAME and NAME.isalnum(), 'Invalid name')
     check(info['Dependencies'] == ['UE4SSExperimentalPW', 'DarnMenu'], 'Check dependencies')
@@ -49,7 +48,27 @@ def read_source():
         copy = (ROOT / 'workshop' / (lang + '.txt')).read_text(encoding='utf-8')
         for token in ('3625223587', '3769456391', ver, 'design by ' + info['Author'], NAME):
             check(token in copy, f'Missing {token} in {lang}')
+    license_text = (ROOT/'LICENSE').read_text(encoding='utf-8').strip()
+    check('LicenseRef-MITNC-1.0' in license_text, 'Unexpected license')
+    check(license_text in content['Scripts/main.lua'].decode().replace('\r\n','\n'), 'Missing game license')
+    check(license_text == (ROOT/'web/LICENSE').read_text(encoding='utf-8').strip(), 'Page license mismatch')
     return content, ver
+
+def project_files(content):
+    """Only package explicitly reviewed paths. Exclude local profiles and room files."""
+    manifest = ROOT/'tools/source-files.txt'
+    sources = {'src/'+name: data for name,data in content.items()}
+    for name in plain_path(manifest).read_text(encoding='utf-8').splitlines():
+        rel = Path(name)
+        check(name and not rel.drive and not rel.root and '..' not in rel.parts
+              and rel.as_posix()==name and name not in sources, 'Invalid source entry')
+        check(rel.name.lower() not in ('mcp-room.json', 'settings.ini', 'host.dat')
+              and rel.suffix.lower() not in ('.ini','.invite','.request','.key','.dat','.log','.env'),
+              'Private files must not be packaged')
+        f = ROOT/rel
+        check(f.resolve()==f and ROOT in f.resolve().parents, 'Unexpected source path')
+        sources[name] = plain_path(f).read_bytes()
+    return sources
 
 def verify(folder, contents):
     paths = {p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()}
@@ -254,11 +273,7 @@ if __name__=='__main__':
     prefix = NAME+'-'+version
     check(re.fullmatch(r'[1-9]\d{9}', LOCAL_DIR), 'Local package needs a 10-digit folder ID')
     release=bundle(DIST / (prefix+'.zip'),content,LOCAL_DIR)
-    sources={p.relative_to(ROOT).as_posix():p.read_bytes() for p in ROOT.rglob('*')
-             if p.is_file() and p.relative_to(ROOT).parts[0] in
-             ('README.md','DEVELOPMENT_LOG.md','src','docs','art','tools','workshop','tests','web','host')
-             and p.suffix in ('.md','.py','.ps1','.lua','.txt','.json','.png','.mjs','.cjs','.css','.html','.js','.ico')}
-    sources['LICENSE']=(ROOT/'LICENSE').read_bytes()
+    sources=project_files(content)
     project=bundle(DIST / (prefix+'-source.zip'),sources)
     sums = release+'\n'+project+'\n'
     record_checksums(release, project)

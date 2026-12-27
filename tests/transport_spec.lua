@@ -149,12 +149,27 @@ assert(table.concat(logs," "):find("No read access"))
 wood.broken = false
 mod:tick()
 assert(a.AssignableFixedType==3 and fresh.AssignableFixedType==3)
+-- A temporarily rejected restoration on disable must not strand a blocked job.
+local policy,refuseRestore=3,true
+fresh.AssignableFixedType=nil
+setmetatable(fresh,{
+    __index=function(_,key) if key=="AssignableFixedType" then return policy end end,
+    __newindex=function(t,key,value)
+        if key~="AssignableFixedType" then return rawset(t,key,value) end
+        if refuseRestore and value==1 then error("temporary policy write failure") end
+        policy=value
+    end
+})
 -- A foreign policy change must not be overwritten on cleanup.
 b.AssignableFixedType = 2
 mod:tick()
 cfg.TransportEnabled=false
 mod:onConfigChanged()
+assert(fresh.AssignableFixedType==3 and a.AssignableFixedType==0 and not mod.active)
+refuseRestore=false
+mod:tick()
 assert(a.AssignableFixedType==0 and fresh.AssignableFixedType==1 and b.AssignableFixedType==2)
+assert(not next(mod.sites),"finished cleanup retained disabled jobs")
 assert(c.AssignableFixedType==1 and a.TransportType==0 and wood.qty==30)
 cfg.TransportEnabled=true
 mod:onConfigChanged()

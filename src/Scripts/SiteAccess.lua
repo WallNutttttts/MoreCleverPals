@@ -67,8 +67,8 @@ local function refresh(self)
         or not valid(pc:GetDefaultPlayerCharacter()) then return end
     if not self.initialized then
         local ok,found=pcall(aliases,self.sites,world)
-        if ok and found then self.aliases=found end
-        self.initialized=true
+        -- A player can spawn before the building data table is available.
+        if ok and found then self.aliases,self.initialized=found,true end
     end
     if not ctx.get().UnlockedOnly then return end
     local ps=pc:GetPalPlayerState()
@@ -80,7 +80,10 @@ local function refresh(self)
         local util=StaticFindObject("/Script/Pal.Default__PalUtility")
         if valid(util) then tech=util:GetLocalTechnologyData(world) else tech=nil end
     end
-    if not valid(tech) then return "technology data unavailable" end
+    local zh=ctx.get().Language=="zh"
+    if not valid(tech) then
+        return zh and "暂时无法读取科技数据。" or "Technology data is currently unavailable."
+    end
 
     local visible,unknown,n={},0,0
     for _,site in ipairs(self.sites) do
@@ -92,7 +95,10 @@ local function refresh(self)
         if value then visible[site.setting]=true n=n+1 end
     end
     self.allowed=visible
-    if unknown>0 then return ("unknown unlocks=%d, kept previous values"):format(unknown) end
+    if unknown>0 then
+        return (zh and "无法确认 %d 种设施的解锁状态，已保留上次的结果。"
+            or "Could not verify unlocks for %d site types. Previous results were kept."):format(unknown)
+    end
     local status=("unlocked %d/%d"):format(n,#self.sites)
     if self.status~=status then
         self.status=status
@@ -108,7 +114,10 @@ function Access:tick()
         local status=tostring(issue)
         if self.status~=status then
             self.status=status
-            self.ctx.log("WARN","SiteAccess: "..status..". Turn off UnlockedOnly to manage all sites.")
+            local advice=self.ctx.get().Language=="zh"
+                and "如需管理所有设施，请关闭“仅管理已解锁设施”。"
+                or " To manage all sites, turn off “Unlocked sites only”."
+            self.ctx.log("WARN","SiteAccess: "..status..advice)
         end
     end
 end

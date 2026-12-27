@@ -6,7 +6,7 @@ const {chromium} = require('playwright-core')
 const base = 'https://test.invalid/'
 const repo = 'DemoOwner/room'
 const code = 'FAKE-777'
-const fixture = 'offline 示例 fixture'
+const fixture = '001122'
 const packet = JSON.parse(execFileSync(process.env.MCP_PYTHON || 'python', ['-B','-c',
   'import sys,time,json;sys.path.insert(0,"host");import share;print(json.dumps(share.seal("'+ fixture +'",share.Signal("'+ code +'",3),int(time.time())-2)))']))
 const api = 'https://api.github.com/repos/'+repo+'/contents/mcp-room.json'
@@ -14,7 +14,15 @@ const api = 'https://api.github.com/repos/'+repo+'/contents/mcp-room.json'
 async function run(){
   const browser = await chromium.launch({executablePath:process.env.MCP_CHROMIUM})
   try {
-    const context = await browser.newContext({locale:'zh-CN', permissions:['clipboard-write','clipboard-read']})
+    const context = await browser.newContext({locale:'zh-CN'})
+    // Exercise the copy handler without modifying the desktop clipboard.
+    await context.addInitScript(() => {
+      let copied = ''
+      Object.defineProperty(navigator, 'clipboard', {value: {
+        writeText: async value => { copied = value },
+        readText: async () => copied
+      }})
+    })
     const requests = [], errors = []
     await context.route('**/*', async route => {
       const url = route.request().url()
@@ -40,7 +48,7 @@ async function run(){
     await page.waitForSelector('#password')
     assert.equal(page.url(),base+'#'+repo)
     await page.screenshot({path:'dist/guest-desktop.png'})
-    await page.fill('#password','incorrect')
+    await page.fill('#password','001123')
     await page.click('#unlock button')
     await page.waitForSelector('#password')
     assert.equal(await page.textContent('#code'),'')
@@ -59,7 +67,7 @@ async function run(){
     assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0)
     assert.deepEqual(errors,[])
     assert.deepEqual(requests,[])
-    console.log('PASS Python → Chromium · wrong/correct password · clipboard · mobile · English · lock · no external requests')
+    console.log('PASS Python → Chromium · wrong/correct password · simulated clipboard · mobile · English · lock · no external requests')
   } finally { await browser.close() }
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

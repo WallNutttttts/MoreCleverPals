@@ -41,15 +41,20 @@ function Gate:remember(site,director)
     end
 end
 
+function Gate:unbind(site)
+    if site.moduleId and self.byModule[site.moduleId]==site then self.byModule[site.moduleId]=nil end
+    site.moduleId=nil
+end
+
 -- Called only for recognized sources with one active output. Keep the binding even
 -- while the director has no TakeOut work (e.g. between production cycles).
 function Gate:bind(site)
     local model=site.model
     local module=model:GetItemContainerModule()
-    if not valid(module) then return end
+    if not valid(module) then return self:unbind(site) end
     local address=module:GetAddress()
-    if site.moduleId~=address then
-        if site.moduleId then self.byModule[site.moduleId]=nil end
+    if site.moduleId~=address or self.byModule[address]~=site then
+        self:unbind(site)
         site.moduleId=address
         self.byModule[address]=site
     end
@@ -64,7 +69,10 @@ function Gate:bind(site)
     end
 end
 function Gate:track(site)
-    if site.moduleId and self.byModule[site.moduleId]==site and valid(self.camps[site.camp]) then return end
+    -- Recheck the current module once per tick, not once per production event.
+    if site.moduleTick==self.owner.clock and site.moduleId and self.byModule[site.moduleId]==site
+        and valid(self.camps[site.camp]) then return end
+    site.moduleTick=self.owner.clock
     local ok,err=pcall(self.bind,self,site)
     if not ok then self:warn("bind",err) end
 end
@@ -101,27 +109,36 @@ local function mask(frame,module,field,nested)
         end
     end
 end
+local function undoSlot(module,edit)
+    local array=module[edit.key]
+    if array and #array==edit.n and slotRead(array,edit.i,edit.nested)==BLOCKED then
+        slotWrite(array,edit.i,edit.nested,PUBLIC)
+        if slotRead(array,edit.i,edit.nested)==BLOCKED then error("slot restoration did not stick") end
+    end
+end
 local function undo(frame)
     if not valid(frame.module) then return end
+    local failure
     for i=#frame.edits,1,-1 do
-        local edit=frame.edits[i]
-        local array=frame.module[edit.key]
-        if array and #array==edit.n and slotRead(array,edit.i,edit.nested)==BLOCKED then
-            slotWrite(array,edit.i,edit.nested,PUBLIC)
-        end
+        -- Finish independent edits even if one slot is temporarily unwritable.
+        local ok,err=pcall(undoSlot,frame.module,frame.edits[i])
+        if ok then table.remove(frame.edits,i) else failure=err end
     end
-    frame.edits={}
+    if failure then error(failure) end
 end
 function Gate:undo(frame)
     local ok,err=pcall(undo,frame)
     if not ok then self:warn("restore",err) end
+    return ok
 end
 function Gate:recover()
-    -- A missing post callback must never leave a public slot disabled.
-    for _,stack in pairs(self.frames) do
-        for i=#stack,1,-1 do self:undo(stack[i]) end
+    -- Retry incomplete post callbacks and outstanding edits in this world.
+    for address,stack in pairs(self.frames) do
+        for i=#stack,1,-1 do
+            if self:undo(stack[i]) then table.remove(stack,i) end
+        end
+        if #stack==0 then self.frames[address]=nil end
     end
-    self.frames={}
 end
 
 function Gate:before(director,module)
@@ -208,8 +225,9 @@ function Gate:after(director,module)
     local address=module:GetAddress()
     local stack=self.frames[address]
     if not stack or #stack==0 then return end
-    local frame=table.remove(stack)
-    self:undo(frame)
+    local frame=stack[#stack]
+    if not self:undo(frame) then return end
+    stack[#stack]=nil
     if #stack>0 then return end
     self.frames[address]=nil
     local site=frame.site
@@ -227,7 +245,7 @@ function Gate:refresh(site)
     local d=self.camps[site.camp]
     if not valid(d) or self.guid(d.OwnerBaseCampId)~=site.camp then return end
     local module=self:module(site)
-    if not module then return end
+    if not module or self.frames[site.moduleId] then return end
     site.refreshing=true
     local ok,err=pcall(function() d:OnUpdateMapObjectContainer(module) end)
     site.refreshing=false
@@ -239,21 +257,24 @@ end
 
 function Gate:flush(closing)
     self:recover()
+    local done=not next(self.frames)
     for _,site in pairs(self.owner.sites) do
         if not site.hold and site.filtered then
             local ok,err=pcall(self.refresh,self,site)
             if not ok then self:warn("refresh",err) end
+            if site.filtered then done=false end
         end
     end
-    if closing then return end
+    if closing then return done end
     for _,d in pairs(self.camps) do
         local ok,err=pcall(self.scan,self,d)
         if not ok then self:warn("scan",err) end
     end
 end
 function Gate:reset()
-    self:recover()
-    self.camps,self.byModule,self.scanning={},{},{}
+    -- A live world was already flushed before travel. Never dereference
+    -- wrappers here, since the old world may already have been destroyed.
+    self.frames,self.camps,self.byModule,self.scanning={},{},{},{}
 end
 function Gate:install()
     local mod=self.owner
