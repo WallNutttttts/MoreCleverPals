@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e2f5e9">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>联机邀请码 · MoreCleverPals</title>
+  <link rel="icon" href="./mascot.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="star" viewBox="0 0 24 24">
+      <path d="M11 1Q12 0 13 1Q14 10 23 11Q24 12 23 13Q14 14 13 23Q12 24 11 23Q10 14 1 13Q0 12 1 11Q10 10 11 1Z" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="lock" viewBox="0 0 24 24">
+      <rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M3 12h17m-7-7 7 7-7 7"/>
+    </symbol>
+    <symbol id="copyIcon" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16a2 2 0 0 1-1-2V6a3 3 0 0 1 3-3h8a2 2 0 0 1 2 1"/>
+    </symbol>
+    <symbol id="refreshIcon" viewBox="0 0 24 24">
+      <path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/>
+    </symbol>
+    <symbol id="tree" viewBox="0 0 80 155">
+      <path fill="currentColor" d="M35 154V126L0 133 19 96 7 99 26 62 16 65 40 0 66 65 55 60 74 99 62 95 80 133 45 126V154Z"/>
+    </symbol>
+  </svg>
+
+  <div class="land" aria-hidden="true">
+    <svg viewBox="0 0 1440 480" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <path fill="#b8dfcf" d="M0 127 100 47 328 268 520 178 875 273 1197 112 1257 164 1387 38 1440 93V480H0Z"/>
+      <path fill="#fff8e0" d="M48 89 100 47 175 119 118 92 104 106 82 83Zm1270 17 69-68 53 55-36-15-16 13-18-14Z"/>
+      <path fill="#87cbb7" d="M0 172q237-19 420 120 169 113 447 18t573-111v281H0Z"/>
+      <path fill="#5eb49f" d="M0 256q212-19 545 96t895-99v227H0Z"/>
+      <path fill="#30887e" d="M0 323q369 79 643 79t797-69v147H0Z"/>
+      <g color="#30887e">
+        <use href="#tree" x="-24" y="152" width="119" height="220"/>
+        <use href="#tree" x="68" y="235" width="73" height="135"/>
+        <use href="#tree" x="152" y="287" width="58" height="113"/>
+        <use href="#tree" x="1321" y="226" width="83" height="160"/>
+        <use href="#tree" x="1372" y="126" width="116" height="245"/>
+        <use href="#tree" x="1246" y="270" width="54" height="104"/>
+      </g>
+    </svg>
+  </div>
+
+  <header>
+    <div class="brand"><svg aria-hidden="true"><use href="#star"/></svg>MoreCleverPals</div>
+    <nav aria-label="Language">
+      <button type="button" id="zh" lang="zh-Hans">中文</button>
+      <button type="button" id="en" lang="en">EN</button>
+    </nav>
+  </header>
+
+  <main>
+    <article>
+      <aside aria-hidden="true">
+        <img src="./mascot.png" width="512" height="512" alt="">
+        <svg class="spark a"><use href="#star"/></svg>
+        <svg class="spark b"><use href="#star"/></svg>
+      </aside>
+      <div class="panel">
+        <div class="eyebrow">
+          <svg aria-hidden="true"><use href="#star"/></svg>
+          <span data-t="eyebrow">幻兽帕鲁联机</span>
+        </div>
+        <h1 data-t="title">加入好友的世界</h1>
+        <noscript>请启用 JavaScript。 Please enable JavaScript.</noscript>
+        <form id="choose" autocomplete="off" hidden>
+          <p data-t="intro"></p>
+          <label for="repo" data-t="repoLabel"></label>
+          <input id="repo" type="text" dir="ltr" placeholder="owner/repo" required
+            maxlength="140" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+          <p class="warning" id="invalid" role="alert" hidden data-t="invalid"></p>
+          <button class="primary" type="submit">
+            <span data-t="select"></span><svg aria-hidden="true"><use href="#arrow"/></svg>
+          </button>
+        </form>
+        <section id="room" hidden>
+          <div class="source">
+            <bdi id="address" dir="ltr"></bdi>
+            <button id="change" type="button" class="link" data-t="change"></button>
+          </div>
+          <div class="status" id="status" role="status"></div>
+          <p id="hint"></p>
+          <form id="unlock" autocomplete="off" hidden>
+            <label for="password" data-t="password"></label>
+            <input type="password" id="password" required autocomplete="off" autocapitalize="off"
+              autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore>
+            <button type="submit" class="primary">
+              <svg aria-hidden="true"><use href="#lock"/></svg><span data-t="show"></span>
+            </button>
+            <small data-t="private"></small>
+          </form>
+          <section id="result" hidden>
+            <samp id="code" dir="ltr" translate="no"></samp>
+            <button class="primary" type="button" id="copy">
+              <svg aria-hidden="true"><use href="#copyIcon"/></svg><span data-t="copy"></span>
+            </button>
+            <p id="notice" role="status"></p>
+            <dl>
+              <div><dt data-t="updated"></dt><dd><time id="updated"></time></dd></div>
+              <div><dt data-t="expiry"></dt><dd><time id="expiry"></time></dd></div>
+            </dl>
+          </section>
+          <button id="hide" type="button" class="link" hidden data-t="hide"></button>
+          <div class="tools">
+            <button id="refresh" type="button" class="link">
+              <svg aria-hidden="true"><use href="#refreshIcon"/></svg><span id="refreshText"></span>
+            </button>
+            <small id="countdown"></small>
+          </div>
+        </section>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <a href="https://github.com/WallNutttttts/MoreCleverPals#readme" target="_blank" rel="noopener noreferrer">
+      <span data-t="source">开源项目与安装说明</span>
+      <svg aria-hidden="true"><use href="#arrow"/></svg>
+    </a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,93 @@
+-- Load the actual package entry point using only the sandbox's Mods directory.
+local C=dofile(SCRIPTS.."Config.lua")
+local mods=TEST_TMP.."Mods/"
+local shared=mods.."shared/"
+local ini=shared.."MoreCleverPals.ini"
+local user=shared.."MoreCleverPals_user.lua"
+local schema=shared.."DarnMenu_schema_MoreCleverPals.lua"
+local logs,hook={},{}
+local run,travel,refresh
+local enabled,playing,authority=false,false,false
+local function valid() return true end
+local settings={IsValid=valid, GetAddress=function() return 3 end,
+    FullStomachPalStartEatFood=49,BaseCampWorkerFinishEatingFullStomach=55}
+local world={IsValid=valid, GetAddress=function() return 10 end}
+local util={IsValid=valid,GetGameSetting=function(_,w) assert(w==world) return settings end,
+    GetMapObjectManager=function() end,GetWorkProgressManager=function() end}
+local pawn={IsValid=valid,K2_GetActorLocation=function() return {X=-293259,Y=38660} end}
+local learned={CopperPit=true,StonePit=true}
+function FName(id) return {ToString=function() return id end} end
+local tech={IsValid=valid,IsUnlockBuildObject=function(_,id) return learned[id:ToString()]==true end}
+local ps={IsValid=valid,GetAddress=function() return 18 end,GetTechnologyData=function() return tech end,
+    IsPlayerDead=function() return true end}
+local pc={IsValid=valid,IsLocalPlayerController=valid,
+    GetWorld=function() return world end,HasAuthority=function() return authority end,
+    GetDefaultPlayerCharacter=function() if playing then return pawn end end,
+    GetPalPlayerState=function() if playing then return ps end end}
+function FindAllOf(s)
+    if s=="PalPlayerController" and enabled then return {pc} end
+    return {}
+end
+function StaticFindObject(s)
+    if s=="/Script/Pal.Default__PalUtility" then return util end
+    if s:find("ChangeActionEat",1,true) then return {IsValid=valid} end
+end
+function RegisterHook(s,h) hook[s]=h return 45,46 end
+function RegisterLoadMapPreHook(f) travel=f end
+function ExecuteInGameThread(f) f() end
+function LoopInGameThreadWithDelay(ms,f)
+    if ms==200 then refresh=f else assert(ms==1000) run=f end
+end
+function print(s) logs[#logs+1]=s end
+local function boot()
+    dofile(mods.."MoreCleverPals/Scripts/main.lua")
+    assert(run and travel and refresh and C.read(ini))
+end
+assert(C.write(mods.."mods.txt","DarnMenu : 1\n; SmartPalFeeding : 1\nSmartPalFeeding : 0\n"))
+boot()
+run()
+assert(C.parse(C.read(ini)).BaseStop==90)
+assert(C.read(shared.."DarnMenu_schema_index.lua"):match("MoreCleverPals"))
+assert(C.read(schema):match("据点帕鲁进食"))
+assert(not C.read(schema):find("OreMin"))
+enabled=true
+run() run() run()
+playing=true
+run()
+assert(settings.FullStomachPalStartEatFood==49,"visitor should be ignored")
+authority=true
+run()
+assert(settings.FullStomachPalStartEatFood==50 and settings.BaseCampWorkerFinishEatingFullStomach==90)
+assert(C.read(schema):find("OreMin") and not C.read(schema):find("Ore2Min"))
+learned.CopperPit_2=true
+run() run()
+assert(C.read(schema):find("Ore2Min"))
+assert(C.write(user,'return {Language="en",BaseStop=87,BaseStart=41}\n'))
+for i=1,5 do refresh() end
+assert(settings.BaseCampWorkerFinishEatingFullStomach==90,"HUD must not poll menu or run gameplay ticks")
+run()
+assert(settings.FullStomachPalStartEatFood==41 and settings.BaseCampWorkerFinishEatingFullStomach==87)
+assert(C.parse(C.read(ini)).BaseStop==87 and C.read(schema):find("Base meals",1,true))
+local prev=C.read(ini)
+assert(C.write(ini,prev:gsub("BaseStop=87","BaseStop=93"),prev))
+run()
+assert(settings.BaseCampWorkerFinishEatingFullStomach==87)
+run()
+assert(settings.BaseCampWorkerFinishEatingFullStomach==93)
+assert(C.read(user):match("BaseStop = 93"))
+assert(C.write(user,'return {Enabled=false}\n'))
+run()
+assert(settings.FullStomachPalStartEatFood==49 and settings.BaseCampWorkerFinishEatingFullStomach==55)
+assert(C.write(user,'return {Enabled=true}\n'))
+run()
+assert(settings.BaseCampWorkerFinishEatingFullStomach==93)
+travel()
+refresh()
+assert(settings.BaseCampWorkerFinishEatingFullStomach==55)
+assert(C.write(mods.."mods.txt","DarnMenu : 1\nSmartPalFeeding : 1\n"))
+boot()
+run()
+assert(settings.FullStomachPalStartEatFood==49)
+local summary=table.concat(logs)
+assert(summary:match("SmartPalFeeding enabled"))
+assert(not summary:match("%[ERROR%]"),summary)
