@@ -120,15 +120,23 @@
       </section>
     </div>
     <div class="notes">
-      <span id="saveStatus" role="status"></span>
-      <details>
-        <summary data-t="info">使用说明与数据来源</summary>
-        <p data-t="guide"></p>
-        <p data-t="limits"></p>
-        <p><a href="https://github.com/tylercamp/palcalc/tree/a24a17b10d0a7918af57bebd437dc3de6c86ca82/PalCalc.Model" target="_blank" rel="noopener noreferrer">PalCalc v29</a> ·
-          <a href="./PalCalc-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT © Tyler Camp</a> ·
-          <a href="https://paldb.cc/cn/Breed" target="_blank" rel="noopener noreferrer">PalDB</a></p>
-      </details>
+      <div class="note-tools">
+        <span id="saveStatus" role="status"></span>
+        <details>
+          <summary data-t="info">使用说明</summary>
+          <p data-t="guide"></p>
+          <p data-t="limits"></p>
+        </details>
+      </div>
+      <div id="sources">
+        <span><strong data-t="dataSource">图鉴与配对数据</strong>
+          <a href="https://github.com/tylercamp/palcalc/tree/a24a17b10d0a7918af57bebd437dc3de6c86ca82/PalCalc.Model" target="_blank" rel="noopener noreferrer">PalCalc v29</a>
+          <a href="./PalCalc-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT © 2024 Tyler Camp</a></span>
+        <span><strong data-t="versionSource">版本核对</strong>
+          <a href="https://palbreedingtool.com/methodology/" target="_blank" rel="noopener noreferrer">Pal Breeding Tool</a></span>
+        <span><strong data-t="sampleSource">配对抽查</strong>
+          <a href="https://paldb.cc/cn/Breed" target="_blank" rel="noopener noreferrer">PalDB</a></span>
+      </div>
     </div>
     <div id="statusText" role="status" class="sr"></div>
   </main>

@@ -13,7 +13,7 @@
 .breeding header, .breeding main { width: min(100%,1176px); max-width: none; }
 .breeding main { align-self: start; padding: 12px 0 20px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.intro, .board-top, .board-bottom, .subheading, .collection-tools, .notes, .entry, .step, .suggestion {
+.intro, .board-top, .board-bottom, .subheading, .collection-tools, .entry, .step, .suggestion {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .intro { margin: 0 0 19px; gap: 18px; }
@@ -191,7 +191,12 @@ progress::-webkit-progress-value { border-radius: 8px; background: #178268; }
 .step b { display: inline-block; font-weight: 600; font-size: .72rem; padding: 1px 6px; border-radius: 6px; margin-left: 6px; }
 .ready { color: #005d39; background: #d0eed7; }
 .wait { color: #825316; background: #f8ebc7; }
-.notes { width: fit-content; max-width: 100%; margin: 22px auto 0; align-items: baseline; font-size: .83rem; background: #fffcf2ef; border-radius: 15px; padding: 8px 16px; }
+.notes { width: fit-content; max-width: 100%; margin: 19px auto 0; font-size: .83rem; background: #fffcf2f5; border-radius: 15px; padding: 8px 16px; }
+.note-tools, #sources, #sources span { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 18px; }
+#sources { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+#sources span { gap: 3px 8px; }
+#sources a { color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
+#sources a:hover { color: var(--ink); }
 .notes details[open] { max-width: 580px; }
 .notes a { display: inline; }
 summary { color: var(--teal); cursor: pointer; font-weight: 700; }
@@ -233,7 +238,7 @@ dialog::backdrop { background: #082c3299; backdrop-filter: blur(3px); }
   #ownedBtn, #fromOwned { min-height: 38px; font-size: .87rem; box-shadow: 0 2px var(--ink); }
   #ownedCount { font-size: .78rem; }
   #pairs .pair { min-height: 62px; }
-  .notes { flex-wrap: wrap; }
+  #sources { gap: 5px 13px; }
 }
 @media (max-width: 530px) {
   .intro { gap: 10px 8px; }
@@ -268,7 +273,9 @@ dialog::backdrop { background: #082c3299; backdrop-filter: blur(3px); }
   .pair[aria-pressed=true] { padding: 6px; }
   .pair .egg { font-size: 26px; }
   .pair .pal { gap: 6px; font-size: .87rem; }
-  .notes { font-size: .8rem; gap: 4px; }
+  .notes { font-size: .8rem; }
+  #sources, #sources span { justify-content: flex-start; }
+  #sources { flex-direction: column; }
   .filter input { font-size: 1rem; }
   .tabs button { font-size: .89rem; }
   .suggestion .alt { max-width: 43%; }

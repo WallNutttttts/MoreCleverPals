@@ -6,7 +6,8 @@ const copy = {
   zh: {
     roomTab: "房间码", breedTab: "繁育树", owned: "已拥有", goal: "当前目标", pairs: "亲本组合", steps: "繁育步骤",
     book: "我的帕鲁", ownedOnly: "只看已拥有", search: "搜索图鉴编号、帕鲁名称或 ID", routeFilter: "按亲本名称或编号筛选",
-    hint: "点帕鲁选亲本，勾选已获得的帕鲁。", info: "使用说明与数据来源", close: "关闭",
+    hint: "点帕鲁选亲本，勾选已获得的帕鲁。", info: "使用说明", close: "关闭",
+    dataSource: "图鉴与配对数据", versionSource: "版本核对", sampleSource: "配对抽查",
     guide: "搜索目标后会预选一组亲本。点击树中的帕鲁即可继续向下选亲本，或切换已有路线。组合优先显示已拥有的亲本。按繁育步骤从下往上完成，每获得一种就勾选一次。取消勾选可展开原来的分支。持有记录按种类共享，请自行确认实际数量和性别。",
     limits: "数据参考 Palworld 1.1。只列出不需要预先拥有目标的组合，排除循环路线。奥沧鲸和枯星龙不列为亲本。金色皮皮鸡和花叶泥泥以 003B、012B 区分。普通配对需要一公一母，有性别标记时按标记配对。彩蛋图案仅供区分。",
     route: "选亲本", switch: "换路线", yes: "已获得", mark: "我有了", ready: "可繁育",
@@ -26,7 +27,8 @@ const copy = {
   en: {
     roomTab: "Room code", breedTab: "Breeding tree", owned: "Owned", goal: "Target", pairs: "Parent pairs", steps: "Steps",
     book: "My Pals", ownedOnly: "Owned only", search: "Search by Paldeck number, name or ID", routeFilter: "Filter by parent name or ID",
-    hint: "Select a Pal to choose parents. Check off Pals you have.", info: "How to use & sources", close: "Close",
+    hint: "Select a Pal to choose parents. Check off Pals you have.", info: "How to use", close: "Close",
+    dataSource: "Pal and breeding data", versionSource: "Version check", sampleSource: "Pairing spot checks",
     guide: "Searching for a target selects an initial pair. Select any Pal in the tree to choose or switch its parents. Pairs using Pals you own come first. Follow Steps from the bottom generation up. Checking a Pal folds its branch. Uncheck to recover the branch. Ownership is shared by species. Check actual counts and sexes in game.",
     limits: "Based on Palworld 1.1. Routes that require owning the target or cause cycles are excluded. Panthalus and Astralym are excluded as parents. 003B and 012B distinguish Gold Chikipi and Flower Gumoss. Each pair needs one male and one female. Follow sex symbols when shown. The egg designs are decorative.",
     route: "Parents", switch: "Change", yes: "Owned", mark: "I have it", ready: "Ready",
