@@ -154,6 +154,23 @@ input[aria-invalid="true"] { border-color: #c75834; }
 }
 .primary:hover { background: #ffca60; }
 .primary:active { transform: translateY(2px); box-shadow: 0 1px 0 #3f4129; }
+#shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 10px 0 -10px;
+  font-size: clamp(.84rem, 3.6vw, .91rem);
+}
+#shortcuts a {
+  display: block;
+  text-align: center;
+  line-height: 42px;
+  padding-inline: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#shortcuts a + a { background: linear-gradient(#c8d7ce, #c8d7ce) left center / 1px 1.05em no-repeat; }
+#shortcuts a[aria-disabled="true"] { color: #6a7773; font-weight: 500; cursor: default; text-decoration: none; }
 .link { white-space: nowrap; min-height: 39px; font-size: .92rem; }
 .link:enabled:hover, a:hover { text-decoration: underline; text-underline-offset: .25em; }
 .source { border-bottom: 1px dashed #b2c7bf; padding-bottom: 6px; margin-top: -4px; }

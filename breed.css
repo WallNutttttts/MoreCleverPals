@@ -127,32 +127,16 @@ progress::-webkit-progress-value { border-radius: 8px; background: #178268; }
 .node .pal { font-size: 1.04rem; gap: 11px; }
 .node .number { font-size: .8rem; }
 
-/* Original decorative egg portraits. Color and markings are stable per species. */
-.egg {
-  font-size: 31px; display: inline-block; width: 1em; height: 1.17em;
-  position: relative; flex-shrink: 0; transform: rotate(-9deg);
-  filter: drop-shadow(0 2px 0 #244c411e);
+.portrait {
+  display: block; flex: none; width: 42px; height: 42px; object-fit: contain;
+  background: linear-gradient(150deg, #eef8ef, #cce6df);
+  border-radius: 50%; border: 1px solid #19484521;
 }
-.node .egg { font-size: 42px; }
-.egg i {
-  display: block; height: 100%; width: 100%; border: .052em solid #204644;
-  background: radial-gradient(ellipse at 30% 21%, #ffffffc0 0 7%, transparent 9%),
-    radial-gradient(ellipse at 65% 29%, var(--spot) 0 10%,transparent 11%),
-    radial-gradient(ellipse at 21% 60%, var(--spot) 0 14%,transparent 15%),
-    radial-gradient(circle at 82% 73%, var(--spot) 0 21%,transparent 22%), var(--shell);
-  border-radius: 52% 48% 51% 49% / 64% 64% 36% 36%;
-  box-shadow: inset -.08em -.105em 0 #162d4530,inset .065em .035em #ffffff60;
-}
-.egg.pattern1 i { background: radial-gradient(ellipse at 30% 21%, #ffffffc0 0 8%, transparent 9%),linear-gradient(150deg,transparent 44%,var(--spot) 45% 62%,transparent 63% 71%,var(--spot) 72%),var(--shell); }
-.egg.pattern2 i { background: radial-gradient(ellipse at 30% 21%, #ffffffc0 0 7%, transparent 9%),radial-gradient(circle at 50% 67%,var(--shell) 0 9%,var(--spot) 10% 25%,transparent 26%),linear-gradient(0deg,var(--spot) 13%,transparent 14% 80%,var(--spot) 81%),var(--shell); }
-.tint0 { --shell:#91e6dc; --spot:#169c92; }
-.tint1 { --shell:#bce991; --spot:#55b765; }
-.tint2 { --shell:#c8b0ff; --spot:#8c69d4; }
-.tint3 { --shell:#ffb391; --spot:#e75a3b; }
-.tint4 { --shell:#ffd864; --spot:#ed8614; }
-.tint5 { --shell:#aadfff; --spot:#498cdf; }
-.tint6 { --shell:#ffcee2; --spot:#df6494; }
-.tint7 { --shell:#ffe4b5; --spot:#bd8647; }
+.node .portrait { width: 54px; height: 54px; }
+.node.active .portrait { background: #fff5d5; border-color: #e1b55e; }
+.have .portrait { background: #d0f0dc; border-color: #83c8a6; }
+.step .portrait { width: 38px; height: 38px; }
+.step .open-pal { min-width: 0; gap: 9px; overflow-wrap: anywhere; }
 
 .tabs { display: flex; padding: 6px; background: #e5f2e7; border-bottom: 1px solid var(--line); }
 .tabs button { flex: 1; min-height: 44px; border-radius: 17px; font-size: .95rem; }
@@ -197,6 +181,7 @@ progress::-webkit-progress-value { border-radius: 8px; background: #178268; }
 #sources span { gap: 3px 8px; }
 #sources a { color: var(--teal); text-decoration: underline; text-underline-offset: 3px; }
 #sources a:hover { color: var(--ink); }
+.rights { margin: 5px 0 0; text-align: center; font-size: .79rem; }
 .notes details[open] { max-width: 580px; }
 .notes a { display: inline; }
 summary { color: var(--teal); cursor: pointer; font-weight: 700; }
@@ -260,7 +245,7 @@ dialog::backdrop { background: #082c3299; backdrop-filter: blur(3px); }
   .goal h2 { font-size: 1.06rem; }
   .progress { font-size: .77rem; min-width: 85px; }
   .node { width: 155px; border-radius: 14px; }
-  .node .egg { font-size: 32px; }
+  .node .portrait { width: 44px; height: 44px; }
   .node-name { padding: 8px 9px; min-height: 62px; }
   .node .pal { font-size: .97rem; gap: 8px; }
   .node-bottom button { font-size: .78rem; }
@@ -271,17 +256,19 @@ dialog::backdrop { background: #082c3299; backdrop-filter: blur(3px); }
   #options, #steps { padding: 13px 11px; gap: 10px; }
   .pair { padding: 7px; gap: 5px; }
   .pair[aria-pressed=true] { padding: 6px; }
-  .pair .egg { font-size: 26px; }
+  .pair .portrait { width: 36px; height: 36px; }
   .pair .pal { gap: 6px; font-size: .87rem; }
   .notes { font-size: .8rem; }
   #sources, #sources span { justify-content: flex-start; }
   #sources { flex-direction: column; }
+  .rights { text-align: left; }
   .filter input { font-size: 1rem; }
   .tabs button { font-size: .89rem; }
   .suggestion .alt { max-width: 43%; }
 }
 @media (max-width: 355px) {
-  .pair .egg { display: none; }
+  .pair .portrait { width: 30px; height: 30px; }
+  .pair .pal { gap: 4px; }
   .tip { font-size: .69rem; }
   .intro h1 { font-size: 1.14rem; }
   #ownedBtn, #fromOwned { padding-inline: 7px; font-size: .8rem; }

@@ -3,6 +3,7 @@ import { Room, validRepo } from "./room.js"
 const text = {
   zh: {
     roomTab: "房间码", breedTab: "繁育树",
+    shortcuts: "房间快捷入口", unset: "未设置",
     page: "联机邀请码", eyebrow: "幻兽帕鲁联机", title: "加入好友的世界",
     intro: "请输入房主提供的仓库名。如已收到完整的房间链接，可直接打开。",
     repoLabel: "房主的 GitHub 公开仓库", select: "打开房间", change: "更换",
@@ -30,6 +31,7 @@ const text = {
   },
   en: {
     roomTab: "Room code", breedTab: "Breeding tree",
+    shortcuts: "Room shortcuts", unset: "Not set",
     page: "Invite code", eyebrow: "Palworld co-op", title: "Join a friend’s world",
     intro: "Enter the repository name provided by your host. If you received a room link, open it directly.",
     repoLabel: "Host’s public GitHub repository", select: "Open room", change: "Change",
@@ -65,6 +67,26 @@ let language = ["en", "zh"].includes(fromLink) ? fromLink : /^zh/i.test(navigato
 let t = text[language]
 let clockFormat
 let expiryTimer
+let shortcuts = []
+
+function renderShortcuts() {
+  const group = $("shortcuts")
+  if (!group) return
+  group.setAttribute("aria-label", t.shortcuts)
+  for (let i = 0; i < 3; i++) {
+    const slot = shortcuts[i]
+    const link = $("shortcut" + (i + 1))
+    const enabled = validRepo(slot?.repo)
+    const name = slot?.[language]
+    link.textContent = enabled ? (typeof name === "string" && name.trim() || slot.repo) : t.unset
+    link.setAttribute("aria-disabled", String(!enabled))
+    if (enabled) {
+      link.href = "#" + slot.repo
+      link.title = slot.repo
+    }
+  }
+  group.hidden = false
+}
 
 function translate(lang) {
   language = lang
@@ -77,6 +99,7 @@ function translate(lang) {
   })
   for (const item of document.querySelectorAll("[data-t]")) item.textContent = t[item.dataset.t]
   for (const id of ["zh", "en"]) $(id).setAttribute("aria-pressed", String(lang === id))
+  renderShortcuts()
   render()
 }
 
@@ -182,6 +205,13 @@ room.visible = !document.hidden
 room.connected = navigator.onLine !== false
 translate(language)
 route()
+// Keep manual entry and invite links working even if the optional configuration fails to load.
+import("./rooms.js").then(config => {
+  if (Array.isArray(config.shortcuts)) {
+    shortcuts = config.shortcuts
+    renderShortcuts()
+  }
+}, () => {})
 setInterval(() => {
   room.tick()
   countdown()
