@@ -2,6 +2,7 @@ import { Room, validRepo } from "./room.js"
 
 const text = {
   zh: {
+    roomTab: "房间码", breedTab: "繁育树",
     page: "联机邀请码", eyebrow: "幻兽帕鲁联机", title: "加入好友的世界",
     intro: "请输入房主提供的仓库名。如已收到完整的房间链接，可直接打开。",
     repoLabel: "房主的 GitHub 公开仓库", select: "打开房间", change: "更换",
@@ -28,6 +29,7 @@ const text = {
     }
   },
   en: {
+    roomTab: "Room code", breedTab: "Breeding tree",
     page: "Invite code", eyebrow: "Palworld co-op", title: "Join a friend’s world",
     intro: "Enter the repository name provided by your host. If you received a room link, open it directly.",
     repoLabel: "Host’s public GitHub repository", select: "Open room", change: "Change",
@@ -58,7 +60,8 @@ const text = {
 const $ = id => document.getElementById(id)
 const errors = new Set(["auth", "format", "network", "unsupported", "clock", "missing", "limited"])
 const room = new Room(render)
-let language = /^zh/i.test(navigator.language) ? "zh" : "en"
+const fromLink = new URLSearchParams(location.search).get("lang")
+let language = ["en", "zh"].includes(fromLink) ? fromLink : /^zh/i.test(navigator.language) ? "zh" : "en"
 let t = text[language]
 let clockFormat
 let expiryTimer
@@ -91,6 +94,8 @@ function countdown() {
 }
 
 function render() {
+  const planner = $("breedLink")
+  if (planner) planner.href = "./breed.html?lang=" + language + (validRepo(room.repo) ? "#" + room.repo : "")
   const state = room.status
   const invite = room.invite
   const canUnlock = room.visible && (state === "locked" || state === "auth")

@@ -46,6 +46,10 @@ header, .brand, nav, button, .eyebrow, .source, .status, .tools, a {
 }
 header, .source, .tools { justify-content: space-between; gap: 10px; }
 header { padding: 12px 0; }
+.pages { display: flex; align-items: center; gap: 3px; padding: 4px; border-radius: 16px; background: #fffcf2d9; border: 1px solid #b6d5c7; }
+.pages a { border-radius: 12px; padding: 8px 21px; font-size: .93rem; }
+.pages a:hover { background: #d4ebe0; text-decoration: none; }
+.pages a[aria-current] { background: var(--ink); color: var(--paper); }
 .brand { font-size: 1.28rem; font-weight: 850; letter-spacing: -.04em; gap: 9px; }
 .brand svg {
   background: var(--ink);
@@ -202,7 +206,9 @@ footer svg { transform: rotate(-45deg); }
 @media (max-width: 740px) {
   body { padding-inline: 16px; }
   header, main, footer { max-width: 480px; }
-  header { padding: 0; }
+  header { padding: 0; flex-wrap: wrap; }
+  .pages { order: 3; width: 100%; }
+  .pages a { flex: 1; padding: 6px 4px; font-size: .9rem; }
   main { padding: 20px 0; }
   .brand { font-size: 1.04rem; gap: 6px; }
   .brand svg { width: 28px; height: 28px; border-radius: 9px; }

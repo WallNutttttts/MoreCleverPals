@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#e2f5e9">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>繁育树 · MoreCleverPals</title>
+  <link rel="icon" href="./mascot.png">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./breed.css">
+  <script type="module" src="./breed.js"></script>
+</head>
+<body class="breeding">
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="star" viewBox="0 0 24 24">
+      <path d="M11 1Q12 0 13 1Q14 10 23 11Q24 12 23 13Q14 14 13 23Q12 24 11 23Q10 14 1 13Q0 12 1 11Q10 10 11 1Z" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="searchIcon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M4 18V5a2 2 0 0 1 2-2h13v14H6a2 2 0 0 0 0 4h14M18 17v4"/><path d="M8 3v14m4-9h4"/></symbol>
+    <symbol id="tick" viewBox="0 0 24 24"><path stroke-width="3" d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="fork" viewBox="0 0 24 24"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4M5 16v-4h14v4"/></symbol>
+    <symbol id="center" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="m2 5 2 2 3-4M11 5h10M2 12l2 2 3-4m4 2h10M2 19l2 2 3-4m4 2h10"/></symbol>
+    <symbol id="fir" viewBox="0 0 80 155">
+      <path fill="currentColor" d="M35 154V126L0 133 19 96 7 99 26 62 16 65 40 0 66 65 55 60 74 99 62 95 80 133 45 126V154Z"/>
+    </symbol>
+  </svg>
+
+  <div class="land" aria-hidden="true">
+    <svg viewBox="0 0 1440 480" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <path fill="#b8dfcf" d="M0 127 100 47 328 268 520 178 875 273 1197 112 1257 164 1387 38 1440 93V480H0Z"/>
+      <path fill="#fff8e0" d="M48 89 100 47 175 119 118 92 104 106 82 83Zm1270 17 69-68 53 55-36-15-16 13-18-14Z"/>
+      <path fill="#87cbb7" d="M0 172q237-19 420 120 169 113 447 18t573-111v281H0Z"/>
+      <path fill="#5eb49f" d="M0 256q212-19 545 96t895-99v227H0Z"/>
+      <path fill="#30887e" d="M0 323q369 79 643 79t797-69v147H0Z"/>
+      <g color="#30887e">
+        <use href="#fir" x="-24" y="152" width="119" height="220"/>
+        <use href="#fir" x="68" y="235" width="73" height="135"/>
+        <use href="#fir" x="152" y="287" width="58" height="113"/>
+        <use href="#fir" x="1321" y="226" width="83" height="160"/>
+        <use href="#fir" x="1372" y="126" width="116" height="245"/>
+        <use href="#fir" x="1246" y="270" width="54" height="104"/>
+      </g>
+    </svg>
+  </div>
+
+  <header>
+    <div class="brand"><svg aria-hidden="true"><use href="#star"/></svg>MoreCleverPals</div>
+    <div class="pages">
+      <a id="roomLink" href="./" data-t="roomTab">房间码</a>
+      <a href="./breed.html" aria-current="page" data-t="breedTab">繁育树</a>
+    </div>
+    <nav aria-label="Language">
+      <button type="button" id="zh" lang="zh-Hans">中文</button>
+      <button type="button" id="en" lang="en">EN</button>
+    </nav>
+  </header>
+
+  <main>
+    <div class="intro">
+      <h1 data-t="breedTab">繁育树</h1>
+      <div class="target-select">
+        <div class="field search-field">
+          <svg aria-hidden="true"><use href="#searchIcon"/></svg>
+          <input id="search" type="search" autocomplete="off" spellcheck="false" maxlength="90" role="combobox"
+            aria-expanded="false" aria-autocomplete="list" aria-controls="suggest" placeholder="搜索图鉴编号、名称或 ID">
+        </div>
+        <div id="suggest" role="listbox" hidden></div>
+      </div>
+      <button type="button" id="fromOwned" aria-haspopup="dialog">
+        <svg aria-hidden="true"><use href="#fork"/></svg><span data-t="auto">从已有出发</span>
+      </button>
+      <button type="button" id="ownedBtn" aria-haspopup="dialog">
+        <svg aria-hidden="true"><use href="#book"/></svg><span data-t="owned">已拥有</span><b id="ownedCount">0</b>
+      </button>
+    </div>
+    <noscript>请启用 JavaScript。 Please enable JavaScript.</noscript>
+    <div class="workspace">
+      <section class="board">
+        <div class="board-top">
+          <div class="goal">
+            <span class="eyebrow" data-t="goal">当前目标</span>
+            <h2 id="target"></h2>
+          </div>
+          <div class="progress"><span id="progress"></span><progress id="bar" max="1" value="0"></progress></div>
+        </div>
+        <div class="viewport" id="viewport" tabindex="0" role="region">
+          <div id="tree"></div>
+        </div>
+        <div class="board-bottom">
+          <span class="tip" data-t="hint">选择帕鲁查看亲本，勾选已获得的帕鲁。</span>
+          <div class="zoom">
+            <button type="button" id="minus">−</button>
+            <button type="button" id="scale">100%</button>
+            <button type="button" id="plus">+</button>
+            <button type="button" id="recenter"><svg aria-hidden="true"><use href="#center"/></svg></button>
+          </div>
+        </div>
+      </section>
+      <section id="sidebar">
+        <div class="tabs">
+          <button type="button" id="pairsTab"><svg aria-hidden="true"><use href="#fork"/></svg><span data-t="pairs">亲本组合</span></button>
+          <button type="button" id="stepsTab"><svg aria-hidden="true"><use href="#list"/></svg><span data-t="steps">繁育步骤</span></button>
+        </div>
+        <div id="options">
+          <div class="subheading"><h2 id="focusName"></h2><span id="routeCount"></span></div>
+          <div class="field filter">
+            <svg aria-hidden="true"><use href="#searchIcon"/></svg>
+            <input type="search" autocomplete="off" spellcheck="false" maxlength="90" id="routeFilter">
+          </div>
+          <div id="pairs"></div>
+          <div class="pager">
+            <button id="prev" type="button">‹</button><span id="page"></span><button id="next" type="button">›</button>
+          </div>
+        </div>
+        <div hidden id="steps"></div>
+      </section>
+    </div>
+    <div class="notes">
+      <span id="saveStatus" role="status"></span>
+      <details>
+        <summary data-t="info">使用说明与数据来源</summary>
+        <p data-t="guide"></p>
+        <p data-t="limits"></p>
+        <p><a href="https://github.com/tylercamp/palcalc/tree/a24a17b10d0a7918af57bebd437dc3de6c86ca82/PalCalc.Model" target="_blank" rel="noopener noreferrer">PalCalc v29</a> ·
+          <a href="./PalCalc-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT © Tyler Camp</a> ·
+          <a href="https://paldb.cc/cn/Breed" target="_blank" rel="noopener noreferrer">PalDB</a></p>
+      </details>
+    </div>
+    <div id="statusText" role="status" class="sr"></div>
+  </main>
+
+  <dialog id="paths" aria-labelledby="pathTitle">
+    <div class="subheading"><h2 id="pathTitle"></h2><button id="dismiss" type="button">×</button></div>
+    <p id="pathHint"></p>
+    <div id="pathList"></div>
+    <button type="button" id="manageOwned" data-t="manage">调整已拥有的帕鲁</button>
+  </dialog>
+  <dialog id="collection" aria-labelledby="collectionName">
+    <div class="subheading"><h2 id="collectionName" data-t="book">我的帕鲁</h2><button id="close" type="button">×</button></div>
+    <div class="field"><svg aria-hidden="true"><use href="#searchIcon"/></svg><input type="search" autocomplete="off" spellcheck="false" maxlength="90" id="ownedSearch"></div>
+    <div class="collection-tools"><button id="ownedOnly" type="button" aria-pressed="false" data-t="ownedOnly">只看已拥有</button><span id="collectionCount"></span></div>
+    <div id="ownedList"></div>
+    <button id="collectionPaths" type="button" data-t="auto">从已有出发</button>
+  </dialog>
+</body>
+</html>
